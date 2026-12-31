@@ -10,30 +10,30 @@
         <ion-buttons slot="start">
           <ion-back-button color="light" default-href="/supplies"></ion-back-button>
         </ion-buttons>
-        <ion-title color="light">{{ productName || 'Historique des achats' }}</ion-title>
+        <ion-title color="light">{{ productName || translate('supply.purchaseHistory') }}</ion-title>
       </ion-toolbar>
     </ion-header>
 
     <ion-content class="ion-padding">
       <!-- Uniquement l’historique des achats pour ce produit (exclut quantité / P.A.T = 0) -->
       <ion-list class="ion-margin-top">
-        <ion-list-header>Historique des achats – {{ productName }}</ion-list-header>
+        <ion-list-header>{{ translate('supply.purchaseHistory') }} – {{ productName }}</ion-list-header>
         <ion-item v-for="s in displayedHistorique" :key="s.id">
           <ion-thumbnail slot="start">
             <ion-img :src="productImage(s)" @ionError="(e) => e.target.src = '/placeholder.png'"></ion-img>
           </ion-thumbnail>
           <ion-label>
-            <p>Quantité : {{ s.quantity ?? '—' }}</p>
-            <ion-text>P.A.U : {{ money(s.quantity ? s.total_buy_price / s.quantity : 0) }} BIF</ion-text>
+            <p>{{ translate('supply.quantityLabel') }} {{ s.quantity ?? '—' }}</p>
+            <ion-text>{{ translate('supply.unitBuyPrice') }} {{ money(s.quantity ? s.total_buy_price / s.quantity : 0) }}</ion-text>
             <br />
-            <ion-text>P.A.T : {{ money(s.total_buy_price ?? 0) }} BIF</ion-text>
+            <ion-text>{{ translate('supply.totalBuyPrice') }} {{ money(s.total_buy_price ?? 0) }}</ion-text>
             <br />
-            <ion-text color="primary">Date : {{ formatDateTime(s.created_at) }}</ion-text>
+            <ion-text color="primary">{{ translate('supply.dateLabel') }} {{ formatDateTime(s.created_at) }}</ion-text>
           </ion-label>
         </ion-item>
         <ion-item v-if="displayedHistorique.length === 0 && !loading" lines="none">
           <ion-label class="ion-text-center">
-            <p>Aucun achat enregistré pour ce produit.</p>
+            <p>{{ translate('supply.noPurchaseRecorded') }}</p>
           </ion-label>
         </ion-item>
       </ion-list>
@@ -45,7 +45,7 @@
         <ion-buttons class="footer-buttons">
           <ion-button fill="clear" color="light" disabled>
             <ion-icon slot="start" :icon="timeOutline"></ion-icon>
-            Historique des achats
+            {{ translate('supply.purchaseHistory') }}
           </ion-button>
         </ion-buttons>
       </ion-toolbar>
@@ -78,6 +78,7 @@ import { productsService } from '../../services/api';
 import { axiosService } from '../../plugins/axios';
 
 import globalMixins from '../../composables/mixins';
+import { translate } from '../../i18n';
 
 /**
  * Composant SupplyProductActions
@@ -136,6 +137,7 @@ export default {
     this.fetchHistorique();
   },
   methods: {
+    translate,
     fetchHistorique() {
       const id = this.productId;
       if (!id) return;

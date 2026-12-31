@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Historiques des Bénéfices</span>
+            <span>{{ translate('profits.historyTitle') }}</span>
           </div>
         </ion-title>
 
@@ -37,28 +37,28 @@
             <div :class="['radio-circle', { checked: selectionMode === 'year' }]">
               <div class="inner-dot" v-if="selectionMode === 'year'"></div>
             </div>
-            <span class="mode-label">Sélectionner une année</span>
+            <span class="mode-label">{{ translate('profits.selectYear') }}</span>
           </ion-button>
           
           <ion-button id="profits-select-date-mode" name="profits-select-date-mode" fill="clear" class="mode-option-btn" @click="handleDateClick">
             <div :class="['radio-circle', { checked: selectionMode === 'date' }]">
               <div class="inner-dot" v-if="selectionMode === 'date'"></div>
             </div>
-            <span class="mode-label">Par période</span>
+            <span class="mode-label">{{ translate('profits.byPeriod') }}</span>
           </ion-button>
         </div>
 
         <!-- Date range selectors -->
         <div v-if="selectionMode === 'date'" class="range-selector-container">
           <div class="date-picker-item">
-            <span class="picker-label">Du :</span>
+            <span class="picker-label">{{ translate('profits.fromLabel') }}</span>
             <ion-datetime-button datetime="profits-start-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="profits-start-date" name="profits-start-date" presentation="date" v-model="startDate" locale="fr-FR"></ion-datetime>
             </ion-modal>
           </div>
           <div class="date-picker-item">
-            <span class="picker-label">Au :</span>
+            <span class="picker-label">{{ translate('profits.toLabel') }}</span>
             <ion-datetime-button datetime="profits-end-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="profits-end-date" name="profits-end-date" presentation="date" v-model="endDate" locale="fr-FR"></ion-datetime>
@@ -86,25 +86,25 @@
           <ion-col size="12">
             <ion-card class="summary-card v-card">
               <ion-card-content>
-                <div class="summary-label">Marge sur Ventes</div>
-                <div class="summary-value green-text">{{ money(totalSalesProfit) }} BIF</div>
+                <div class="summary-label">{{ translate('profits.salesMargin') }}</div>
+                <div class="summary-value green-text">{{ money(totalSalesProfit) }}</div>
               </ion-card-content>
             </ion-card>
           </ion-col>
           <ion-col size="12">
             <ion-card class="summary-card d-card">
               <ion-card-content>
-                <div class="summary-label">Total Dépenses</div>
-                <div class="summary-value red-text">{{ money(totalExpenses) }} BIF</div>
+                <div class="summary-label">{{ translate('profits.totalExpenses') }}</div>
+                <div class="summary-value red-text">{{ money(totalExpenses) }}</div>
               </ion-card-content>
             </ion-card>
           </ion-col>
           <ion-col size="12">
             <ion-card class="summary-card b-card">
               <ion-card-content>
-                <div class="summary-label">Bénéfice Net</div>
+                <div class="summary-label">{{ translate('profits.netProfit') }}</div>
                 <div class="summary-value" :class="netProfit >= 0 ? 'blue-text' : 'red-text'">
-                  {{ netProfit >= 0 ? '' : '-' }} {{ money(Math.abs(netProfit)) }} BIF
+                  {{ netProfit >= 0 ? '' : '-' }} {{ money(Math.abs(netProfit)) }}
                 </div>
               </ion-card-content>
             </ion-card>
@@ -114,22 +114,22 @@
 
       <!-- 4. Table Header -->
       <div class="table-header">
-        <div class="col item-col italic">Type</div>
-        <div class="col val-col italic">Journalier</div>
+        <div class="col item-col italic">{{ translate('profits.typeCol') }}</div>
+        <div class="col val-col italic">{{ translate('profits.dailyCol') }}</div>
       </div>
 
       <!-- 5. Comparison List -->
       <div class="sales-list-container">
         <div class="sale-row">
-          <div class="col item-col">💰 Marge sur Ventes</div>
+          <div class="col item-col">💰 {{ translate('profits.salesMargin') }}</div>
           <div class="col val-col green-text">+ {{ money(totalSalesProfit) }}</div>
         </div>
         <div class="sale-row">
-          <div class="col item-col">💸 Dépenses</div>
+          <div class="col item-col">💸 {{ translate('profits.expensesLabel') }}</div>
           <div class="col val-col red-text">- {{ money(totalExpenses) }}</div>
         </div>
         <div class="sale-row profit-highlight">
-          <div class="col item-col">📈 Bénéfice Net</div>
+          <div class="col item-col">📈 {{ translate('profits.netProfit') }}</div>
           <div class="col val-col" :class="netProfit >= 0 ? 'blue-text' : 'red-text'">
             {{ netProfit >= 0 ? '+' : '-' }} {{ money(Math.abs(netProfit)) }}
           </div>
@@ -142,7 +142,7 @@
     <!-- Year Selection Popover -->
     <div v-if="showYearList" class="year-popover-overlay" @click="showYearList = false">
       <div class="year-list-card" @click.stop>
-        <div class="year-card-header">Sélectionner une année</div>
+        <div class="year-card-header">{{ translate('profits.selectYear') }}</div>
         <div v-for="year in years" :key="year" 
              :class="['year-item', { 'year-item-active': year === currentYear }]" 
              @click="selectYear(year)">
@@ -181,11 +181,12 @@ import {
   refreshCircleOutline,
   downloadOutline 
 } from 'ionicons/icons';
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 import { salesService } from '../../services/api/sales';
 import { expensesService } from '../../services/api/expenses';
 import { suppliesService } from '../../services/api/supplies';
+import { translate } from '../../i18n';
 
 /**
  * Composant ProfitsList
@@ -267,11 +268,8 @@ export default {
       return this.totalSalesProfit - this.totalExpenses;
     },
     currentMonthName() {
-      const months = [
-        'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
-        'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'
-      ];
-      return months[this.currentDate.getMonth()];
+      const months = this.translate('months');
+      return Array.isArray(months) ? months[this.currentDate.getMonth()] : '';
     },
     currentYear() {
       return this.currentDate.getFullYear();
@@ -302,6 +300,7 @@ export default {
     this.fetchData();
   },
   methods: {
+    translate,
     removeFocus() {
       if (document.activeElement) {
         document.activeElement.blur();
@@ -444,10 +443,11 @@ export default {
       }
     },
     async exportToExcel() {
+       const XLSX = await getXlsx();
        const data = [
-         { 'Type': '💰 Marge sur Ventes', 'Montant (BIF)': this.totalSalesProfit },
-         { 'Type': '💸 Dépenses', 'Montant (BIF)': this.totalExpenses },
-         { 'Type': '📈 Bénéfice Net', 'Montant (BIF)': this.netProfit }
+         { 'Type': '💰 Marge sur Ventes', 'Montant (FBU)': this.totalSalesProfit },
+         { 'Type': '💸 Dépenses', 'Montant (FBU)': this.totalExpenses },
+         { 'Type': '📈 Bénéfice Net', 'Montant (FBU)': this.netProfit }
        ];
 
        const ws = XLSX.utils.json_to_sheet(data);
@@ -473,7 +473,7 @@ export default {
     },
     money(val) {
       if (!val) return "0";
-      return parseFloat(val).toLocaleString('fr-FR');
+      return this.number(val);
     },
     getShopFromLocalStorage() {
       try {

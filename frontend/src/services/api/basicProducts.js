@@ -6,6 +6,9 @@ import { axiosService } from '../../plugins/axios'
  * ViewSet: BasicProductViewSet
  */
 export const basicProductsService = {
+  getQualityReport(params = {}) {
+    return axiosService.get('/shops/basic-products/quality-report/', { params })
+  },
   /**
    * Récupérer la liste des produits de base
    * @param {Object} params - Paramètres de filtrage (sub_category)

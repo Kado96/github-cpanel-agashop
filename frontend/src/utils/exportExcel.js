@@ -5,7 +5,6 @@
  * pour écrire le fichier sur le disque puis Capacitor Share pour le partager.
  * @author Kora Agency
  */
-import * as XLSX from 'xlsx';
 import { Capacitor } from '@capacitor/core';
 
 /**
@@ -16,8 +15,9 @@ import { Capacitor } from '@capacitor/core';
  * @param {Object} wb - Le workbook XLSX généré par XLSX.utils.book_new()
  * @param {string} fileName - Le nom du fichier (ex: "Ventes_2026-01-01.xlsx")
  */
-export async function saveWorkbook(wb, fileName) {
+export async function saveWorkbook(wb, fileName, xlsxModule = null) {
   try {
+    const XLSX = xlsxModule || await import('xlsx').then(module => module.default || module);
     // Générer le fichier en tant que tableau d'octets
     const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
 
@@ -75,6 +75,7 @@ export async function saveWorkbook(wb, fileName) {
 
     // Fallback ultime : essayer l'approche Blob même sur native
     try {
+      const XLSX = xlsxModule || await import('xlsx').then(module => module.default || module);
       const blob = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
       });

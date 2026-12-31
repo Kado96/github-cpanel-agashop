@@ -1,5 +1,6 @@
-from django.db.models import Q
+from django.db.models import F, Q
 from .dependancies import *
+from api.shops.subscription_policy import get_agent_commission, get_platform_revenue
 
 def getBeneficeSales(data):
 	benefice = 0
@@ -514,13 +515,214 @@ class ShopViewSet(viewsets.ModelViewSet):
 		}
 		return Response(data, 200)
 
+	@action(detail=True, methods=['GET'], url_path='forecast', permission_classes=[IsAuthenticated])
+	def forecast(self, request, pk):
+		"""Prévision explicable basée sur la moyenne des ventes des 7 derniers jours."""
+		shop = self.get_object()
+		today = timezone.localdate()
+		start = today - timedelta(days=6)
+		daily = []
+		for offset in range(7):
+			day = start + timedelta(days=offset)
+			quantity = Sales.objects.filter(product__shop=shop, created_at__date=day).aggregate(total=models.Sum('quantity'))['total'] or 0
+			amount = Sales.objects.filter(product__shop=shop, created_at__date=day).aggregate(total=models.Sum('amount'))['total'] or 0
+			daily.append({'date': day.isoformat(), 'quantity': float(quantity), 'amount': float(amount)})
+		avg_quantity = sum(item['quantity'] for item in daily) / 7
+		avg_amount = sum(item['amount'] for item in daily) / 7
+		products = Product.objects.filter(shop=shop).values('id', 'name', 'quantity')
+		stock_alerts = []
+		for product in products:
+			if product['quantity'] is not None and product['quantity'] > 0 and avg_quantity > 0:
+				days_remaining = round(float(product['quantity']) / avg_quantity, 1)
+				if days_remaining <= 7:
+					stock_alerts.append({'product_id': product['id'], 'product': product['name'], 'stock': float(product['quantity']), 'estimated_days_remaining': days_remaining})
+		return Response({
+			'shop_id': shop.id,
+			'period': {'start': start.isoformat(), 'end': today.isoformat(), 'days': 7},
+			'daily_sales': daily,
+			'forecast': {
+				'average_daily_quantity': round(avg_quantity, 2),
+				'average_daily_amount': round(avg_amount, 2),
+				'estimated_next_day_amount': round(avg_amount, 2),
+				'method': 'Moyenne mobile des 7 derniers jours',
+			},
+			'stock_alerts': stock_alerts,
+			'note': 'Prévision indicative : elle nécessite un historique régulier et ne remplace pas la décision du commerçant.',
+		}, status=status.HTTP_200_OK)
+
+	@action(detail=False, methods=['GET'], url_path='control-summary', permission_classes=[IsAuthenticated])
+	def control_summary(self, request):
+		"""Retourne l'état des contrôles pour les boutiques visibles par l'utilisateur."""
+		now = timezone.now()
+		rows = []
+		for shop in self.filter_queryset(self.get_queryset()).filter(is_active=True):
+			frequency = ControlFrequency.objects.filter(shop=shop).first()
+			interval_minutes = 0
+			if frequency:
+				interval_minutes = (frequency.days * 24 * 60) + (frequency.hours * 60) + frequency.minutes
+			last_control = Product.objects.filter(shop=shop).aggregate(last=models.Max('last_control_at'))['last']
+			if not last_control:
+				last_control = timezone.make_aware(datetime.combine(shop.created_at, datetime.min.time()))
+			due_at = last_control + timedelta(minutes=interval_minutes) if interval_minutes else None
+			if not due_at:
+				status_label = 'NON CONFIGURÉ'
+			elif due_at < now:
+				status_label = 'EN RETARD'
+			elif due_at <= now + timedelta(hours=1):
+				status_label = 'H-1'
+			elif due_at <= now + timedelta(days=1):
+				status_label = 'J-1'
+			else:
+				status_label = 'À JOUR'
+			rows.append({
+				'shop_id': shop.id,
+				'shop_name': shop.name,
+				'status': status_label,
+				'last_control_at': last_control,
+				'due_at': due_at,
+				'frequency_minutes': interval_minutes,
+			})
+		return Response({
+			'generated_at': now,
+			'counts': {
+				'overdue': sum(row['status'] == 'EN RETARD' for row in rows),
+				'due_soon': sum(row['status'] in ('H-1', 'J-1') for row in rows),
+				'unconfigured': sum(row['status'] == 'NON CONFIGURÉ' for row in rows),
+			},
+			'items': rows,
+		}, status=status.HTTP_200_OK)
+
+	@action(detail=True, methods=['GET'], url_path='control-details', permission_classes=[IsAuthenticated])
+	def control_details(self, request, pk=None):
+		"""Détail des produits à contrôler pour une boutique visible."""
+		shop = self.get_object()
+		frequency = ControlFrequency.objects.filter(shop=shop).first()
+		interval_minutes = 0
+		if frequency:
+			interval_minutes = (frequency.days * 24 * 60) + (frequency.hours * 60) + frequency.minutes
+		now = timezone.now()
+		products = Product.objects.filter(shop=shop).select_related('product').order_by('last_control_at', 'name')
+		items = []
+		for product in products:
+			last_control = product.last_control_at
+			if not last_control:
+				status_label = 'JAMAIS CONTRÔLÉ'
+			elif not interval_minutes:
+				status_label = 'FRÉQUENCE ABSENTE'
+			elif last_control + timedelta(minutes=interval_minutes) < now:
+				status_label = 'EN RETARD'
+			else:
+				status_label = 'À JOUR'
+			items.append({
+				'product_id': product.id,
+				'name': product.name or (product.product.name if product.product else 'Produit sans nom'),
+				'quantity': product.quantity,
+				'last_control_at': last_control,
+				'status': status_label,
+			})
+		return Response({
+			'shop_id': shop.id,
+			'shop_name': shop.name,
+			'frequency_minutes': interval_minutes,
+			'items': items,
+		}, status=status.HTTP_200_OK)
+
+	@action(detail=True, methods=['GET'], url_path='control-history', permission_classes=[IsAuthenticated])
+	def control_history(self, request, pk=None):
+		"""Historique des mouvements créés par les contrôles d'une boutique."""
+		shop = self.get_object()
+		limit = min(max(int(request.query_params.get('limit', 50)), 1), 200)
+		history = History.objects.filter(
+			shop_id=shop.id, action__icontains='Contrôle'
+		).order_by('-created_at')[:limit]
+		return Response({
+			'shop_id': shop.id,
+			'shop_name': shop.name,
+			'count': len(history),
+			'items': [{
+				'id': item.id,
+				'product_name': item.product_name,
+				'action': item.action,
+				'quantity': item.quantity,
+				'total_price': item.total_price,
+				'created_at': item.created_at,
+			} for item in history],
+		}, status=status.HTTP_200_OK)
+
+	@action(detail=True, methods=['GET'], url_path='daily-report', permission_classes=[IsAuthenticated])
+	def daily_report(self, request, pk=None):
+		"""Rapport financier et stock de la boutique visible, sans envoi externe."""
+		shop = self.get_object()
+		report_date = timezone.localdate()
+		requested_date = request.query_params.get('date')
+		if requested_date:
+			try:
+				report_date = datetime.strptime(requested_date, '%Y-%m-%d').date()
+			except ValueError:
+				return Response({'detail': 'La date doit être au format YYYY-MM-DD.'}, status=status.HTTP_400_BAD_REQUEST)
+		sales = Sales.objects.filter(product__shop=shop, created_at__date=report_date).aggregate(
+			units=models.Sum('quantity'), amount=models.Sum('amount'),
+			cost=models.Sum(F('quantity') * F('buy_price')),
+		)
+		expenses = Expense.objects.filter(shop=shop, expense_date=report_date).aggregate(total=models.Sum('amount'))
+		supplies = Supply.objects.filter(product__shop=shop, created_at__date=report_date).aggregate(
+			quantity=models.Sum('quantity'), amount=models.Sum('total_buy_price'),
+		)
+		products = Product.objects.filter(shop=shop)
+		revenue = float(sales['amount'] or 0)
+		cost = float(sales['cost'] or 0)
+		expense_total = float(expenses['total'] or 0)
+		critical = list(products.filter(quantity__gt=0, quantity__lte=5).values('id', 'name', 'quantity'))
+		return Response({
+			'shop_id': shop.id,
+			'shop_name': shop.name,
+			'date': report_date,
+			'sales': {'quantity': sales['units'] or 0, 'amount': revenue},
+			'purchase': {'quantity': supplies['quantity'] or 0, 'amount': supplies['amount'] or 0},
+			'expenses': expense_total,
+			'profit': revenue - cost - expense_total,
+			'stock': products.aggregate(total=models.Sum('quantity'))['total'] or 0,
+			'critical_products': critical,
+		}, status=status.HTTP_200_OK)
+
+	@action(detail=True, methods=['GET'], url_path='period-report', permission_classes=[IsAuthenticated])
+	def period_report(self, request, pk=None):
+		"""Rapport agrégé sur une période choisie, limité à la boutique visible."""
+		shop = self.get_object()
+		try:
+			start = datetime.strptime(request.query_params.get('start'), '%Y-%m-%d').date()
+			end = datetime.strptime(request.query_params.get('end'), '%Y-%m-%d').date()
+		except (TypeError, ValueError):
+			return Response({'detail': 'start et end sont obligatoires au format YYYY-MM-DD.'}, status=status.HTTP_400_BAD_REQUEST)
+		if start > end:
+			return Response({'detail': 'La date de début doit précéder la date de fin.'}, status=status.HTTP_400_BAD_REQUEST)
+		sales = Sales.objects.filter(product__shop=shop, created_at__date__gte=start, created_at__date__lte=end).aggregate(
+			units=models.Sum('quantity'), amount=models.Sum('amount'), cost=models.Sum(F('quantity') * F('buy_price')),
+		)
+		expenses = Expense.objects.filter(shop=shop, expense_date__gte=start, expense_date__lte=end).aggregate(total=models.Sum('amount'))
+		supplies = Supply.objects.filter(product__shop=shop, created_at__date__gte=start, created_at__date__lte=end).aggregate(
+			units=models.Sum('quantity'), amount=models.Sum('total_buy_price'),
+		)
+		revenue = float(sales['amount'] or 0)
+		cost = float(sales['cost'] or 0)
+		expense_total = float(expenses['total'] or 0)
+		products = Product.objects.filter(shop=shop)
+		return Response({
+			'shop_id': shop.id, 'shop_name': shop.name,
+			'period': {'start': start, 'end': end},
+			'sales': {'quantity': sales['units'] or 0, 'amount': revenue},
+			'purchase': {'quantity': supplies['units'] or 0, 'amount': supplies['amount'] or 0},
+			'expenses': expense_total, 'profit': revenue - cost - expense_total,
+			'stock': products.aggregate(total=models.Sum('quantity'))['total'] or 0,
+		}, status=status.HTTP_200_OK)
+
 
 	@action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
 	@transaction.atomic
 	def activate_subscription(self, request, pk=None):
 		"""
-		Active manuellement un abonnement ou une période d'essai pour une boutique.
-		Accessible uniquement aux Admins et Agents.
+        Active manuellement un abonnement ou une période d'essai pour une boutique.
+        Accessible uniquement au superuser tant que le paiement automatique n'est pas validé.
 		
 		Paramètres (body):
 		- plan: 'FREE', 'MONTHLY', '3MONTHS', '6MONTHS', 'YEARLY'
@@ -529,20 +731,10 @@ class ShopViewSet(viewsets.ModelViewSet):
 		"""
 		shop = self.get_object()
 		user = request.user
-		is_agent = self._user_is_agent(user)
-
-		# 1. Vérification des permissions (Admin ou Agent)
-		if not (user.is_superuser or is_agent):
+		# L'activation commerciale est une décision d'administration générale.
+		if not user.is_superuser:
 			return Response(
-				{"details": "Action non autorisée. Réservé aux administrateurs et agents."},
-				status=status.HTTP_403_FORBIDDEN
-			)
-
-		# Restriction Agent : FREE uniquement
-		plan = request.data.get('plan')
-		if is_agent and not user.is_superuser and plan != 'FREE':
-			return Response(
-				{"details": "Les agents ne peuvent activer que l'essai gratuit (FREE)."},
+				{"details": "Seul l'administrateur général peut activer ou prolonger un abonnement."},
 				status=status.HTTP_403_FORBIDDEN
 			)
 		
@@ -563,7 +755,7 @@ class ShopViewSet(viewsets.ModelViewSet):
 		end_date = now
 
 		if plan == 'FREE':
-			# Logique pour l'essai gratuit (Agent/Admin)
+            # Logique pour l'essai gratuit (superuser uniquement)
 			# Par défaut 3 mois si rien n'est spécifié
 			days_to_add = 90 
 			
@@ -605,6 +797,20 @@ class ShopViewSet(viewsets.ModelViewSet):
 		shop.trial_end_date = end_date
 		shop.save()
 
+		# L'activation payante est validée manuellement par le superuser.
+		# La commission n'est créée que pour un abonnement payant et un agent affecté.
+		commission_amount = get_agent_commission(plan)
+		if plan != 'FREE' and shop.agent and commission_amount:
+			Commission.objects.create(
+				shop=shop,
+				account=shop.agent,
+				commission_type='FIXED',
+				rate=commission_amount,
+				amount=commission_amount,
+				status='PENDING',
+				notes=f"Commission fixe agent sur activation manuelle ({plan}). Part AgaShop : {get_platform_revenue(plan)} BIF."
+			)
+
 		# 5. Logging et Notification
 		user_type = "Administrateur" if user.is_superuser else "Agent"
 		plan_label = dict(Shop._meta.get_field('subscription_plan').choices).get(plan, plan)
@@ -634,7 +840,9 @@ class ShopViewSet(viewsets.ModelViewSet):
 			"shop_id": shop.id,
 			"plan": plan,
 			"end_date": end_date,
-			"is_active": True
+			"is_active": True,
+			"agent_commission": commission_amount,
+			"platform_revenue": get_platform_revenue(plan),
 		}, status=status.HTTP_200_OK)
 
 

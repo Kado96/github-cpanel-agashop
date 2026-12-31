@@ -22,6 +22,22 @@ export const accountsService = {
     return axiosService.get(`/accounts/accounts/${accountId}/`)
   },
 
+  getNotificationPreferences() {
+    return axiosService.get('/accounts/accounts/notification-preferences/')
+  },
+
+  updateNotificationPreferences(preferences) {
+    return axiosService.patch('/accounts/accounts/notification-preferences/', preferences)
+  },
+
+  getLanguage() {
+    return axiosService.get('/accounts/accounts/language/')
+  },
+
+  updateLanguage(preferred_language) {
+    return axiosService.patch('/accounts/accounts/language/', { preferred_language })
+  },
+
   /**
    * Mettre à jour un compte
    * @param {number} accountId - ID du compte

@@ -13,7 +13,7 @@
             </ion-button>
           </ion-buttons>
 
-          <ion-title color="light">Achat : {{ productProp?.name }}</ion-title>
+          <ion-title color="light">{{ translate('supply.purchaseTitle') }} : {{ productProp?.name }}</ion-title>
 
           <ion-buttons slot="end">
             <ion-button id="supply-product-close-btn" name="close-button" @click="performClose">
@@ -35,18 +35,20 @@
                       <ion-input 
                         id="supply-quantity"
                         name="quantity"
-                        label="Quantité"
+                        :label="translate('supply.quantity')"
                         label-placement="stacked"
                         v-model="product.quantity"
-                        placeholder="Quantité" 
+                        :placeholder="translate('supply.quantity')" 
                         @keydown="initErros"
                         @change="updateInfo"
                         type="number"
+                        step="1"
+                        min="1"
                         autocomplete="off">
                       </ion-input>
                     </ion-item>
                     <ion-text v-if="errors.quantity.empty" class="error" color="danger">
-                      * Quantités négatives non permises
+                      * {{ translate('supply.negativeQuantity') }}
                     </ion-text>
                   </div>
                   <div class="ion-margin-vertical">
@@ -54,10 +56,10 @@
                       <ion-input 
                         id="supply-total-buy-price"
                         name="total_buy_price"
-                        label="Prix d'achat total"
+                        :label="translate('supply.totalBuyPriceInput')"
                         label-placement="stacked"
                         v-model="product.total_buy_price"
-                        placeholder="Prix d'achat total" 
+                        :placeholder="translate('supply.totalBuyPriceInput')" 
                         @keydown="initErros"
                         @change="updateInfo"
                         type="number"
@@ -65,7 +67,7 @@
                       </ion-input>
                     </ion-item>
                     <ion-text v-if="errors.total_buy_price.empty" class="error" color="danger">
-                      * Valeurs négatives non permises
+                      * {{ translate('supply.negativeValue') }}
                     </ion-text>
                   </div>
                   <div class="ion-margin-vertical">
@@ -73,10 +75,10 @@
                       <ion-input 
                         id="supply-sale-price"
                         name="sale_price"
-                        label="Prix de vente unitaire"
+                        :label="translate('supply.unitSalePriceInput')"
                         label-placement="stacked"
                         v-model="product.sale_price"
-                        placeholder="Prix de vente unitaire (BIF)" 
+                        :placeholder="`${translate('supply.unitSalePriceInput')} (FBU)`" 
                         @keydown="initErros"
                         type="number"
                         min="0"
@@ -85,21 +87,21 @@
                     </ion-item>
                   </div>
                   <div class="ion-margin-vertical">
-                    <ion-label class="ion-padding-start">Date de l'achat (optionnel)</ion-label>
+                    <ion-label class="ion-padding-start">{{ translate('supply.purchaseDateOptional') }}</ion-label>
                     <ion-datetime
                       id="supply-date"
                       name="created_at"
                       presentation="date"
                       v-model="product.created_at"
-                      locale="fr-FR"
+                      :locale="dateLocale"
                     ></ion-datetime>
                   </div>
                   <div class="ion-margin-vertical">
-                    <ion-text>P.A.U : {{ buyPriceDisplay === '—' ? '' : buyPriceDisplay + ' BIF' }}</ion-text>
+                  <ion-text>{{ translate('supply.unitBuyPrice') }} {{ buyPriceDisplay === '—' ? '' : number(buyPriceDisplay) + ' FBU' }}</ion-text>
                   </div>
                   <div class="ion-margin-vertical" v-if="hasBenefit">
-                    <ion-text color="success" class="ion-display-block">Bénéfice unitaire : {{ benefitPerUnit }} BIF</ion-text>
-                    <ion-text color="success" class="ion-display-block">Bénéfice total : {{ benefitTotal }} BIF</ion-text>
+                    <ion-text color="success" class="ion-display-block">{{ translate('supply.unitProfit') }} {{ benefitPerUnit === '—' ? '—' : number(benefitPerUnit) }} FBU</ion-text>
+                    <ion-text color="success" class="ion-display-block">{{ translate('supply.totalProfit') }} {{ benefitTotal === '—' ? '—' : number(benefitTotal) }} FBU</ion-text>
                   </div>
                   <ion-button
                     color="secondary"
@@ -109,7 +111,7 @@
                     @click="perfromSupplyProduct"
                   >
                     <ion-spinner v-if="loading" slot="start"></ion-spinner>
-                    <ion-text color="light">Valider</ion-text>
+                    <ion-text color="light">{{ translate('supply.validate') }}</ion-text>
                   </ion-button>
                 </form>
               </ion-item-group>
@@ -156,6 +158,7 @@
     arrowBackOutline
   } from 'ionicons/icons'
   import { productsService } from '../../services/api'
+  import { formatNumber, locale, translate } from '../../i18n'
   
   /**
  * Composant SupplyProduct
@@ -189,6 +192,15 @@ export default {
         IonGrid,
         IonCol,
         IonDatetime
+    },
+    methods: {
+        translate,
+        number: formatNumber,
+    },
+    computed: {
+        dateLocale() {
+            return locale.value === 'en' ? 'en-US' : locale.value === 'rn' ? 'rn-BI' : 'fr-FR';
+        },
     },
     props:["productProp"],
     data() {

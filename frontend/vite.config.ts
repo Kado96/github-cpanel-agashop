@@ -18,19 +18,30 @@ export default defineConfig({
         drop_console: true,
         drop_debugger: true,
       },
-      mangle: false, // Ne pas renommer les variables (rend le code "humain")
+      // Le build de production doit privilégier la taille et le temps de
+      // téléchargement. Le code source reste lisible en développement.
+      mangle: true,
       format: {
-        comments: 'all',
-        beautify: true,
-        indent_level: 2
+        comments: false,
       }
     },
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            return id.toString().split('node_modules/')[1].split('/')[0].toString();
+          if (!id.includes('node_modules')) return undefined;
+
+          if (id.includes('/xlsx/')) return 'xlsx';
+          if (id.includes('/@ionic/pwa-elements/')) return 'pwa-elements';
+          if (id.includes('/@ionic/core/')) return 'ionic-core';
+          if (id.includes('/@ionic/vue/')) return 'ionic-vue';
+          if (id.includes('/ionicons/')) return 'ionicons';
+          if (id.includes('/@stencil/')) return 'ionic-core';
+          if (id.includes('/vue/') || id.includes('/vue-router/') || id.includes('/vuex/')) {
+            return 'vue';
           }
+          if (id.includes('/axios/')) return 'http';
+
+          return 'vendor';
         }
       }
     }

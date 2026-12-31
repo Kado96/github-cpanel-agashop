@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Statistiques</span>
+            <span>{{ translate('stats.title') }}</span>
           </div>
         </ion-title>
       </ion-toolbar>
@@ -26,11 +26,11 @@
         <ion-col size="6" class="stat-card-col">
           <ion-card class="blue-stat-card">
             <ion-card-header>
-              <ion-card-title class="card-title">Ventes</ion-card-title>
+              <ion-card-title class="card-title">{{ translate('stats.freeSalesTitle') }}</ion-card-title>
             </ion-card-header>
             <ion-card-content>
-              <div class="card-detail">Quantité {{ stats?.sales?.total_sales ?? 0 }}</div>
-              <div class="card-detail">Prix total : {{ money(stats?.sales?.total_amount ?? 0) }} BIF</div>
+              <div class="card-detail">{{ translate('stats.quantityLabel') }} {{ stats?.sales?.total_sales ?? 0 }}</div>
+              <div class="card-detail">{{ translate('stats.totalPriceColon') }} {{ money(stats?.sales?.total_amount ?? 0) }}</div>
             </ion-card-content>
           </ion-card>
         </ion-col>
@@ -39,11 +39,11 @@
         <ion-col size="6" class="stat-card-col">
           <ion-card class="blue-stat-card">
             <ion-card-header>
-              <ion-card-title class="card-title">Achats</ion-card-title>
+              <ion-card-title class="card-title">{{ translate('stats.freePurchasesTitle') }}</ion-card-title>
             </ion-card-header>
             <ion-card-content>
-              <div class="card-detail">Quantité {{ supplyTotalsQuantity ?? 0 }}</div>
-              <div class="card-detail">Prix total : {{ money(supplyTotals ?? 0) }} BIF</div>
+              <div class="card-detail">{{ translate('stats.quantityLabel') }} {{ supplyTotalsQuantity ?? 0 }}</div>
+              <div class="card-detail">{{ translate('stats.totalPriceColon') }} {{ money(supplyTotals ?? 0) }}</div>
             </ion-card-content>
           </ion-card>
         </ion-col>
@@ -52,10 +52,10 @@
         <ion-col size="6" class="stat-card-col">
           <ion-card class="blue-stat-card">
             <ion-card-header>
-              <ion-card-title class="card-title">Bénéfice Ventes</ion-card-title>
+              <ion-card-title class="card-title">{{ translate('stats.freeSalesProfitTitle') }}</ion-card-title>
             </ion-card-header>
             <ion-card-content>
-              <div class="card-detail">{{ money(stats?.b_sales ?? 0) }} BIF</div>
+              <div class="card-detail">{{ money(stats?.b_sales ?? 0) }}</div>
             </ion-card-content>
           </ion-card>
         </ion-col>
@@ -82,6 +82,7 @@ import {
 } from '@ionic/vue';
 
 import { shopsService, suppliesService } from '../../services/api';
+import { translate } from '../../i18n';
 
 /**
  * Composant FreeStats
@@ -124,6 +125,7 @@ export default {
     this.fetchStats();
   },
   methods: {
+    translate,
     async fetchStats() {
       if (!this.shopId) return;
       

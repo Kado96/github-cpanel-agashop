@@ -8,14 +8,20 @@
     <AuthLayout>
         <div class="wrapper">
              <div class="header-title">
-                <p>Connexion</p>
+                <p>{{ t('login.title') }}</p>
+            </div>
+            <div class="language-selector">
+              <label for="login-language">{{ t('login.chooseLanguage') }}</label>
+              <select id="login-language" :value="currentLocale" @change="changeLanguage($event.target.value)">
+                <option v-for="language in languages" :key="language.code" :value="language.code">{{ language.label }}</option>
+              </select>
             </div>
             <div class="login-container">
               <form class="login-form" @submit.prevent="perfomLogin">
                 <div class="form-inputs">
                   <div class="form-group">
                       <ion-icon color="dark" :icon="personCircle"></ion-icon>
-                      <label for="login-username" class="sr-only">Nom d'utilisateur</label>
+                      <label for="login-username" class="sr-only">{{ t('login.username') }}</label>
                       <input
                         id="login-username"
                         name="username"
@@ -23,19 +29,19 @@
                         v-model="username"
                         autofocus="true"
                         autocomplete="username"
-                        placeholder="Nom d'utilisateur"
+                        :placeholder="t('login.username')"
                       >
                   </div>
                   <div class="form-group">
                       <ion-icon color="dark" :icon="lockClosed"></ion-icon>
-                      <label for="login-password" class="sr-only">Mot de passe</label>
+                      <label for="login-password" class="sr-only">{{ t('login.password') }}</label>
                       <input
                         id="login-password"
                         name="password"
                         type="password"
                         v-model="password"
                         autocomplete="current-password"
-                        placeholder="Mot de passe"
+                        :placeholder="t('login.password')"
                       >
                   </div>
                 </div>
@@ -51,7 +57,7 @@
               </form>
 
               <div class="forgot-password-link">
-                  <a id="forgot-password-link" @click.prevent="$router.push('/forgot-password')">Mot de passe oublié ?</a>
+                  <a id="forgot-password-link" @click.prevent="$router.push('/forgot-password')">{{ t('login.forgot') }}</a>
               </div>
 
               <div class="footer-actions">
@@ -61,7 +67,7 @@
                     color="primary"
                     router-link="/register"
                     class="main-nav-btn"
-                  >S'ENREGISTRER
+                  >{{ t('login.register') }}
                   </ion-button>
               </div>
             </div>
@@ -80,6 +86,7 @@ import {
 } from 'ionicons/icons'
 import { authService, shopsService } from '../../services/api'
 import { Capacitor } from '@capacitor/core'
+import { locale, supportedLanguages, setLanguage, translate } from '../../i18n'
 
 /**
  * Composant LoginPage
@@ -97,6 +104,14 @@ export default {
       personCircle, lockClosed
     }
   },
+  computed: {
+    currentLocale() {
+      return locale.value
+    },
+    languages() {
+      return supportedLanguages
+    },
+  },
   components: {
     IonSpinner,
     IonButton,
@@ -104,6 +119,12 @@ export default {
     IonIcon,
   },
   methods:{
+    t(key) {
+      return translate(key)
+    },
+    changeLanguage(language) {
+      setLanguage(language)
+    },
     /**
      * Récupère la boutique de l'utilisateur s'il n'en a pas dans sa réponse de login
      */
@@ -132,11 +153,11 @@ export default {
     },
     perfomLogin(){
         if(this.username.trim()==""){
-          this.showTostMsg("Veuillez remplir votre nom d'utilisateur","danger",5000)  
+          this.showTostMsg(this.t('errors.requiredUsername'),"danger",5000)  
           return       
         }
         if(this.password.trim()==""){
-          this.showTostMsg("Veuillez spécifier votre mot de passe !","danger",5000)
+          this.showTostMsg(this.t('errors.requiredPassword'),"danger",5000)
           return       
         }
         else{
@@ -148,6 +169,9 @@ export default {
             this.spinner=false
             // Sauvegarder l'utilisateur dans le store et localStorage (incl. account_id pour agent)
             this.$store.state.user = res.data
+            if (res.data.account?.preferred_language) {
+              setLanguage(res.data.account.preferred_language)
+            }
             if (res.data.account && res.data.account.id != null) {
               this.$store.state.user.account_id = res.data.account.id
             }
@@ -215,9 +239,9 @@ export default {
             console.error('Erreur de connexion:', err);
             
             if (err.response && err.response.status === 401) {
-              this.showTostMsg('Identifiants incorrects.', 'danger', 5000);
+              this.showTostMsg(this.t('errors.invalidCredentials'), 'danger', 5000);
             } else {
-              this.showTostMsg('Une erreur est survenue lors de la connexion.', 'danger', 5000);
+              this.showTostMsg(this.t('errors.generic'), 'danger', 5000);
               this.errorOrRefresh(err, () => this.perfomLogin());
             }
           })
@@ -241,6 +265,22 @@ export default {
 .header-title {
   margin-bottom: 30px;
   text-align: center;
+}
+
+.language-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  color: var(--ion-color-dark);
+  font-size: 14px;
+}
+
+.language-selector select {
+  border: 1px solid #d9e2ec;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
 }
 
 .header-title > p {

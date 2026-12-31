@@ -14,9 +14,9 @@
         </ion-buttons>
           <ion-title color="light">
             <div class="header-title-container">
-              <span class="main-title">Choisir un produit</span>
+              <span class="main-title">{{ translate('picker.title') }}</span>
               <div class="shop-count-wrapper">
-                <span class="count-label">BOUTIQUE:</span>
+                <span class="count-label">{{ translate('picker.shop') }}:</span>
                 <ion-badge color="light" class="shop-count-badge">
                   {{ shopProductsCount || 0 }}
                 </ion-badge>
@@ -36,7 +36,7 @@
         <ion-searchbar 
           id="product-picker-search"
           v-model="searchKeyword" 
-          placeholder="Rechercher un produit..." 
+          :placeholder="translate('picker.search')"
           show-clear-button="always"
           color="light"
           class="custom-searchbar"
@@ -49,13 +49,13 @@
           <ion-select
             id="picker-filter-category"
             name="filter_category"
-            :interface-options="{ header: 'Catégorie' }"
+            :interface-options="{ header: translate('picker.category') }"
             v-model="filterCategoryId"
-            placeholder="Catégorie"
+            :placeholder="translate('picker.category')"
             interface="alert"
             @ionChange="onFilterCategoryChange"
           >
-            <ion-select-option :value="null">Toutes les catégories</ion-select-option>
+            <ion-select-option :value="null">{{ translate('picker.allCategories') }}</ion-select-option>
             <ion-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
               {{ cat.name }}
             </ion-select-option>
@@ -65,13 +65,13 @@
           <ion-select
             id="picker-filter-sub-category"
             name="filter_sub_category"
-            :interface-options="{ header: 'Sous-catégorie' }"
+            :interface-options="{ header: translate('picker.subCategory') }"
             v-model="filterSubCategoryId"
-            placeholder="Sous-catégorie"
+            :placeholder="translate('picker.subCategory')"
             interface="alert"
             :disabled="!filterCategoryId"
           >
-            <ion-select-option :value="null">Toutes les sous-catégories</ion-select-option>
+            <ion-select-option :value="null">{{ translate('picker.allSubCategories') }}</ion-select-option>
             <ion-select-option v-for="sub in filterSubCategories" :key="sub.id" :value="sub.id">
               {{ sub.name }}
             </ion-select-option>
@@ -92,7 +92,7 @@
             </ion-thumbnail>
             <ion-label>
               <h2>{{ product.name || product.product?.name }}</h2>
-              <p v-if="product.quantity != null" class="stock-label">Stock : <span>{{ product.quantity }}</span></p>
+              <p v-if="product.quantity != null" class="stock-label">{{ translate('picker.stock') }} : <span>{{ number(product.quantity) }}</span></p>
             </ion-label>
             <ion-icon slot="end" :icon="chevronForwardOutline" class="chevron-icon"></ion-icon>
           </ion-item>
@@ -101,13 +101,13 @@
             <ion-item-option color="secondary" @click.stop="manageShopProduct(product)">
               <div class="option-content">
                 <ion-icon :icon="createOutline"></ion-icon>
-                <span>Prix/Stock</span>
+                <span>{{ translate('picker.priceStock') }}</span>
               </div>
             </ion-item-option>
             <ion-item-option color="danger" @click.stop="confirmRemoveFromShop(product)">
               <div class="option-content">
                 <ion-icon :icon="trashOutline"></ion-icon>
-                <span>Retirer</span>
+                <span>{{ translate('picker.remove') }}</span>
               </div>
             </ion-item-option>
           </ion-item-options>
@@ -115,13 +115,13 @@
       </ion-list>
 
       <ion-infinite-scroll @ionInfinite="loadMore" :disabled="!hasNextPage" id="picker-infinite-scroll">
-        <ion-infinite-scroll-content loading-spinner="bubbles" loading-text="Chargement des produits..."></ion-infinite-scroll-content>
+        <ion-infinite-scroll-content loading-spinner="bubbles" :loading-text="translate('picker.loading')"></ion-infinite-scroll-content>
       </ion-infinite-scroll>
 
       <ion-item v-if="filteredProducts.length === 0 && !isLoading" lines="none">
         <ion-label class="ion-text-center">
-          <p v-if="products.length === 0">Aucun produit dans votre boutique.</p>
-          <p v-else>Aucun produit ne correspond à la recherche.</p>
+          <p v-if="products.length === 0">{{ translate('picker.empty') }}</p>
+          <p v-else>{{ translate('picker.noMatch') }}</p>
         </ion-label>
       </ion-item>
     </ion-content>
@@ -165,12 +165,13 @@ import {
   downloadOutline,
   listOutline
 } from 'ionicons/icons';
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 import { axiosService } from '../../plugins/axios';
 import { categoriesService, subCategoriesService, basicProductsService, productsService } from '../../services/api';
 import globalMixins from '../../composables/mixins';
 import { defineAsyncComponent } from 'vue';
+import { translate } from '../../i18n';
 
 const BasicProductForm = defineAsyncComponent(() => import('../admin/BasicProductForm.vue'));
 const ChangeProductPrice = defineAsyncComponent(() => import('./ChangeProductPrice.vue'));
@@ -286,6 +287,7 @@ export default {
     this.fetchActiveShopProducts(); // Pour le compteur
   },
   methods: {
+    translate,
     async fetchActiveShopProducts() {
       const shopId = this.shop?.id;
       if (!shopId) return;
@@ -388,9 +390,10 @@ export default {
       modalController.dismiss(product, 'confirm');
     },
     async exportToExcel() {
+      const XLSX = await getXlsx();
       const shopProducts = this.$store?.state?.products || [];
       if (shopProducts.length === 0) {
-        this.showTostMsg('Aucun produit dans votre boutique à exporter', 'warning');
+        this.showTostMsg(translate('picker.noExport'), 'warning');
         return;
       }
 
@@ -401,7 +404,7 @@ export default {
           'Nom du Produit': bp.name || 'N/A',
           'Catégorie': bp.category_name || 'N/A',
           'Quantité en Stock': p.quantity || 0,
-          'Prix de Vente (BIF)': p.sale_price || 0,
+          'Prix de Vente (FBU)': p.sale_price || 0,
           'Dernière Mise à jour': new Date(p.updated_at || Date.now()).toLocaleDateString()
         };
       });
@@ -411,14 +414,14 @@ export default {
       XLSX.utils.book_append_sheet(wb, ws, 'MaBoutique');
       await saveWorkbook(wb, `AgaShop_MaBoutique_${new Date().toISOString().slice(0,10)}.xlsx`);
       
-      this.showTostMsg('La liste des produits a été exportée avec succès', 'success');
+      this.showTostMsg(translate('picker.exported'), 'success');
     },
     dismiss() {
       modalController.dismiss(null, 'cancel');
     },
     async manageShopProduct(product) {
       if (!this.active_user) {
-        this.showTostMsg("Veuillez vous connecter pour gérer les produits.", "warning", 3000);
+        this.showTostMsg(translate('picker.notLoggedIn'), "warning", 3000);
         return;
       }
       
@@ -426,17 +429,17 @@ export default {
         header: `Gérer ${product.name || product.product?.name}`,
         buttons: [
           {
-            text: 'Changer le Prix de Vente',
+            text: translate('picker.changeSalePrice'),
             icon: createOutline,
             handler: () => this.openPriceModal(product)
           },
           {
-            text: 'Contrôler le Stock',
+            text: translate('picker.controlStock'),
             icon: listOutline,
             handler: () => this.openStockControlModal(product)
           },
           {
-            text: 'Annuler',
+            text: translate('picker.cancel'),
             role: 'cancel'
           }
         ]
@@ -464,16 +467,16 @@ export default {
     },
     async confirmRemoveFromShop(product) {
       if (!this.active_user) {
-        this.showTostMsg("Action non autorisée.", "warning", 3000);
+        this.showTostMsg(translate('picker.unauthorized'), "warning", 3000);
         return;
       }
       const alert = await alertController.create({
-        header: 'Retirer de la boutique ?',
-        message: `Voulez-vous retirer "${product.name || product.product?.name}" de votre inventaire ?`,
+        header: translate('picker.removeHeader'),
+        message: translate('picker.removeMessage'),
         buttons: [
-          { text: 'Annuler', role: 'cancel' },
+          { text: translate('picker.cancel'), role: 'cancel' },
           { 
-            text: 'Oui, retirer', 
+            text: translate('picker.removeConfirm'), 
             role: 'destructive',
             handler: () => this.deleteFromShop(product.id)
           }
@@ -485,7 +488,7 @@ export default {
       try {
         await productsService.deleteProduct(shopProductId);
         this.localProducts = this.localProducts.filter(p => p.id !== shopProductId);
-        this.showTostMsg("Produit retiré de la boutique.", "success", 3000);
+        this.showTostMsg(translate('picker.removed'), "success", 3000);
         this.$emit('refresh');
       } catch (err) {
         this.errorOrRefresh(err, () => this.deleteFromShop(shopProductId));

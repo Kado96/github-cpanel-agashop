@@ -2,6 +2,7 @@ import {
   toastController,alertController
 } from '@ionic/vue';
 import { axiosService } from '../plugins/axios';
+import { formatMoney, formatNumber } from '../i18n';
 
 
 
@@ -39,7 +40,7 @@ export default {
         for( let [clef, valeur] of Object.entries(str)){
           if(typeof(valeur)=='object'){
             let child = ""
-            for( let [key, value] of Object.entries(valeur)){
+            for( let [, value] of Object.entries(valeur)){
               child += `${value}. `
             }
             valeur = child;
@@ -47,7 +48,7 @@ export default {
           string+=`"${clef}": ${valeur}. `
         }
         return string;
-      };
+      }
       str = str.toString();
       return str.replace( /(<([^>]+)>)/ig, '');
     },
@@ -89,9 +90,12 @@ export default {
       return null
     },
     money(x, decimals=0) {
-      let cash = parseFloat(x).toFixed(decimals)
-      if(isNaN(x) || x == null) return "-";
-      return cash.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      return decimals === 0
+        ? formatMoney(x)
+        : `${formatNumber(x, { maximumFractionDigits: decimals, minimumFractionDigits: decimals })} FBU`
+    },
+    number(value, options = {}) {
+      return formatNumber(value, options)
     },
     errorOrRefresh(error, callback, substitution_error_msg){
       // Gestion du token expiré
@@ -261,6 +265,17 @@ export default {
         // Mot de passe oublié : email inconnu
         else if (error_text.includes("password reset") && error_text.includes("email")) {
           user_message = "Aucun compte n’est associé à cet e-mail. Vérifiez l’adresse ou créez un nouveau compte."
+        }
+        // Accès refusé : ne jamais exposer le code HTTP ou une erreur technique.
+        else if (error.response?.status === 403) {
+          const backendDetail =
+            (typeof data?.details === 'string' && data.details) ||
+            (typeof data?.detail === 'string' && data.detail) ||
+            (typeof data?.detail?.message === 'string' && data.detail.message)
+
+          user_message = backendDetail && backendDetail.length < 250
+            ? this.cleanString(backendDetail)
+            : "Cette action n’est pas autorisée pour votre rôle. Contactez l’administrateur général."
         }
         // Erreurs 400 génériques (validation, droits insuffisants, etc.)
         else if (error.response?.status === 400) {

@@ -22,7 +22,7 @@
   <ion-content>
     <ion-item lines="none" class="ion-margin-vertical">
       <ion-label>
-        Hello
+        {{ t('home.hello') }}
         <p>
           <ion-text color="dark"> Coding Technyks </ion-text>
         </p>
@@ -33,7 +33,7 @@
       </ion-thumbnail>
     </ion-item>
   
-    <ion-list-header> Your Insights </ion-list-header>
+    <ion-list-header> {{ t('home.yourInsights') }} </ion-list-header>
   
     <ion-row class="ion-margin">
       <ion-col v-for="menu in menus" size="6" class="ion-text-center">
@@ -42,7 +42,7 @@
             <ion-icon :icon="menu.icon" :color="menu.color"></ion-icon>
           </ion-thumbnail>
   
-          <ion-label>{{menu.name}}</ion-label>
+          <ion-label>{{ t(menu.nameKey) }}</ion-label>
         </ion-card>
       </ion-col>
   
@@ -86,6 +86,7 @@
     statsChartOutline,
     cartOutline
   } from 'ionicons/icons'
+  import { translate } from '../../i18n'
   
   /**
  * Composant ShopPage
@@ -112,12 +113,17 @@ export default {
     data(){
       return{
         menus:[
-          {name:"Ibidandazwa",route:"/products",icon:listOutline,color: "tertiary" , bgColor:"rgba(240,94,112, 0.2)"},
-          {name:"Gukontrola",route:"/controls",icon:moveOutline,color: "warning" , bgColor:"rgba(255,152,0, 0.2)"},
-          {name:"Ivyandandajwe",route:"/sales",icon:cardOutline,color: "success" , bgColor:"rgba(76,175,80, 0.2)"},
-          {name:"Ibitigiri",route:"/statistics",icon:statsChartOutline,color: "secondary" , bgColor:"rgba(94,155,240, 0.2)"},
+          {nameKey:"shop.products",route:"/products",icon:listOutline,color: "tertiary" , bgColor:"rgba(240,94,112, 0.2)"},
+          {nameKey:"shop.controls",route:"/controls",icon:moveOutline,color: "warning" , bgColor:"rgba(255,152,0, 0.2)"},
+          {nameKey:"shop.sales",route:"/sales",icon:cardOutline,color: "success" , bgColor:"rgba(76,175,80, 0.2)"},
+          {nameKey:"shop.stats",route:"/statistics",icon:statsChartOutline,color: "secondary" , bgColor:"rgba(94,155,240, 0.2)"},
         ],
         cartOutline
+      }
+    },
+    methods: {
+      t(key) {
+        return translate(key)
       }
     }
   }

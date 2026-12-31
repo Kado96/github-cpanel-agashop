@@ -51,7 +51,7 @@
 
               <div class="input-card">
                 <ion-item lines="none" class="custom-item">
-                  <ion-label for="expense-amount" position="stacked">Montant (BIF)</ion-label>
+                  <ion-label for="expense-amount" position="stacked">Montant (FBU)</ion-label>
                   <ion-input 
                     id="expense-amount"
                     name="amount"

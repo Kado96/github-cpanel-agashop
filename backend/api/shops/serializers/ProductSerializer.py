@@ -9,9 +9,18 @@ class SubCategoryWithCategorySerializer(serializers.ModelSerializer):
 		fields = ("id", "name", "category", "category_name")
 
 class ProductMediaSerializer(serializers.ModelSerializer):
+	file_url = serializers.SerializerMethodField()
+
 	class Meta:
 		model = ProductMedia
-		fields = "__all__"
+		fields = ("id", "file", "file_url", "name", "sha256", "mime_type", "size_bytes", "width", "height", "created_at")
+
+	def get_file_url(self, obj):
+		if not obj.file:
+			return None
+		request = self.context.get('request')
+		url = obj.file.url
+		return request.build_absolute_uri(url) if request else url
 
 class BasicProductSerializer(serializers.ModelSerializer):
 	sub_category = SubCategoryWithCategorySerializer(read_only=True)
@@ -24,36 +33,10 @@ class BasicProductSerializer(serializers.ModelSerializer):
 		
 	def get_image_url(self, obj):
 		request = self.context.get('request')
-
-		# 1. Vérification des métadonnées de stockage centralisé (FileMetadata)
-		try:
-			from api.shops.models import FileMetadata
-			from django.conf import settings
-
-			storage_meta = FileMetadata.objects.filter(product_id=str(obj.id)).first()
-			if storage_meta and storage_meta.external_file_id:
-				ext_id = storage_meta.external_file_id
-				if ext_id.startswith('http://') or ext_id.startswith('https://'):
-					return ext_id
-				
-				provider = getattr(settings, 'STORAGE_PROVIDER', 'LOCAL')
-				if provider == 'SUPABASE_S3':
-					endpoint = getattr(settings, 'SUPABASE_S3_ENDPOINT_URL', '')
-					bucket = getattr(settings, 'SUPABASE_S3_BUCKET_NAME', 'media')
-					if endpoint and '.supabase.co' in endpoint:
-						project_ref = endpoint.split('.')[0].replace('https://', '')
-						return f"https://{project_ref}.supabase.co/storage/v1/object/public/{bucket}/{ext_id}"
-					return f"{endpoint}/{bucket}/{ext_id}"
-				elif provider == 'GOOGLE_DRIVE':
-					return f"https://drive.google.com/uc?export=view&id={ext_id}"
-		except Exception as e:
-			pass
-
-
-		# 2. Priorité au système de média local
+		# ProductMedia est la source canonique. Le champ image reste uniquement
+		# un fallback de compatibilité pendant la migration.
 		if obj.media and obj.media.file:
 			url = obj.media.file.url
-		# 3. Fallback sur l'ancien champ image
 		elif obj.image:
 			url = obj.image.url
 		else:

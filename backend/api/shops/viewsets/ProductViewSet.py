@@ -1,9 +1,13 @@
 from .dependancies import *
 from django.conf import settings
 from django.core.files import File
+from django.core.files.base import ContentFile
 import os
 import unicodedata
+from hashlib import sha256
+from io import BytesIO
 from django.db.models import Sum, F, FloatField
+from PIL import Image, ImageFilter, ImageOps, ImageStat
 
 
 def _normalize_for_filename(s):
@@ -13,6 +17,40 @@ def _normalize_for_filename(s):
 	s = unicodedata.normalize("NFD", s)
 	s = "".join(c for c in s if unicodedata.category(c) != "Mn")
 	return s.lower().strip().replace(" ", "_").replace("-", "_")
+
+
+def _analyze_image_quality(product, media=None):
+        """Analyse légère et explicable d'une image produit, sans modifier le fichier."""
+        file_field = getattr(media, 'file', None) if media else getattr(product, 'image', None)
+        if not file_field or not getattr(file_field, 'name', None):
+                return [], {}
+        try:
+                file_field.open('rb')
+                with Image.open(file_field) as source:
+                        image = ImageOps.exif_transpose(source).convert('RGB')
+                        width, height = image.size
+                        gray = ImageOps.grayscale(image)
+                        extrema = gray.getextrema()
+                        contrast = float(extrema[1] - extrema[0])
+                        edge_variance = float(ImageStat.Stat(gray.filter(ImageFilter.FIND_EDGES)).var[0])
+                        ratio = round(width / height, 3) if height else 0
+                issues = []
+                if min(width, height) < 600:
+                        issues.append({'code': 'low_resolution', 'label': 'Photo trop petite (minimum recommandé : 600 × 600 px)'})
+                if ratio and (ratio < 0.55 or ratio > 1.8):
+                        issues.append({'code': 'bad_aspect_ratio', 'label': 'Photo très allongée ou mal cadrée'})
+                if contrast < 35:
+                        issues.append({'code': 'low_contrast', 'label': 'Photo trop pâle ou peu contrastée'})
+                if edge_variance < 18:
+                        issues.append({'code': 'blurry', 'label': 'Photo potentiellement floue (vérification visuelle recommandée)'})
+                return issues, {'width': width, 'height': height, 'ratio': ratio, 'contrast': round(contrast, 1), 'sharpness': round(edge_variance, 1)}
+        except Exception:
+                return [{'code': 'invalid_image', 'label': 'Fichier image illisible ou format invalide'}], {}
+        finally:
+                try:
+                        file_field.close()
+                except Exception:
+                        pass
 
 
 def find_image_for_product_name(product_name):
@@ -41,11 +79,51 @@ def find_image_for_product_name(product_name):
 	return None
 
 
+def _promote_image_to_shared_media(instance, delete_uploaded_duplicate=False):
+	"""Create/reuse ProductMedia and optionally remove only a new duplicate upload."""
+	if not instance.image:
+		return instance
+	from api.shops.models import ProductMedia
+	instance.image.open('rb')
+	raw = instance.image.read()
+	digest = sha256(raw).hexdigest()
+	media = ProductMedia.objects.filter(sha256=digest).first()
+	if media is None:
+		try:
+			img = Image.open(BytesIO(raw))
+			img.verify()
+			img = Image.open(BytesIO(raw))
+			width, height = img.size
+			mime_type = Image.MIME.get(img.format, '')
+		except Exception:
+			return instance
+		media = ProductMedia(
+			name=instance.name[:100], sha256=digest,
+			mime_type=mime_type, size_bytes=len(raw), width=width, height=height,
+		)
+		media.file.save(os.path.basename(instance.image.name), ContentFile(raw), save=False)
+		media.save()
+	update_fields = ['updated_at']
+	if instance.media_id != media.id:
+		instance.media = media
+		update_fields.append('media')
+	if delete_uploaded_duplicate and instance.image:
+		# Le fichier legacy vient de l'upload courant. Le média canonique
+		# existe déjà ou vient d'être créé ; on supprime seulement cette copie.
+		instance.image.delete(save=False)
+		instance.image = None
+		update_fields.append('image')
+	instance.save(update_fields=update_fields)
+	return instance
+
+
 class BasicProductViewSet(viewsets.ModelViewSet):
 	authentication_classes = (SessionAuthentication, JWTAuthentication)
 	permission_classes = (IsAuthenticated,)
 	# Ordre alphabétique par défaut + id pour un ordre stable et prévisible
-	queryset = BasicProduct.objects.all().order_by("name", "id")
+	queryset = BasicProduct.objects.select_related(
+		"media", "sub_category__category"
+	).all().order_by("name", "id")
 	serializer_class = BasicProductSerializer
 	filter_backends = [filters.DjangoFilterBackend]
 	filterset_fields = {
@@ -54,6 +132,49 @@ class BasicProductViewSet(viewsets.ModelViewSet):
 		"created_at": ["gte", "lte"],
 		"id": ["gt"],
 	}
+
+	@action(detail=False, methods=['GET'], url_path='quality-report', permission_classes=[IsAuthenticated])
+	def quality_report(self, request):
+		"""Retourne les fiches catalogue nécessitant une correction éditoriale."""
+		queryset = self.get_queryset()
+		deep_analysis = request.query_params.get('deep', 'true').lower() == 'true'
+		results = []
+		issue_counts = {}
+		for product in queryset:
+			issues = []
+			if not product.sub_category_id:
+				issues.append({'code': 'missing_category', 'label': 'Catégorie ou sous-catégorie manquante'})
+			media = getattr(product, 'media', None)
+			has_image = bool(media or product.image)
+			if not has_image:
+				issues.append({'code': 'missing_image', 'label': 'Photo manquante'})
+			elif media and ((media.width and media.width < 600) or (media.height and media.height < 600)):
+				issues.append({'code': 'low_resolution', 'label': 'Photo trop petite (minimum recommandé : 600 × 600 px)'})
+			metrics = {}
+			if has_image and deep_analysis:
+				deep_issues, metrics = _analyze_image_quality(product, media)
+				known_codes = {issue['code'] for issue in issues}
+				issues.extend(issue for issue in deep_issues if issue['code'] not in known_codes)
+			if not (product.name or '').strip():
+				issues.append({'code': 'missing_name', 'label': 'Nom du produit manquant'})
+			if issues:
+				for issue in issues:
+					issue_counts[issue['code']] = issue_counts.get(issue['code'], 0) + 1
+				results.append({
+					'id': product.id,
+					'name': product.name,
+					'category': product.sub_category.category.name if product.sub_category and product.sub_category.category else None,
+					'sub_category': product.sub_category.name if product.sub_category else None,
+					'image_url': self.get_serializer(product).data.get('image_url'),
+					'image_metrics': metrics,
+					'issues': issues,
+				})
+		return Response({
+			'total': len(results),
+			'issue_counts': issue_counts,
+			'deep_analysis': deep_analysis,
+			'results': results,
+		}, status=status.HTTP_200_OK)
 
 	def create(self, request, *args, **kwargs):
 		"""
@@ -78,6 +199,7 @@ class BasicProductViewSet(viewsets.ModelViewSet):
 					if image_file:
 						existing.image = image_file
 						existing.save(update_fields=["image", "updated_at"])
+						_promote_image_to_shared_media(existing, delete_uploaded_duplicate=True)
 					elif not existing.image and name:
 						# Si pas d'image en base, tenter de la retrouver sur disque
 						image_path = find_image_for_product_name(name)
@@ -96,18 +218,26 @@ class BasicProductViewSet(viewsets.ModelViewSet):
 
 	def perform_create(self, serializer):
 		instance = serializer.save()
+		_promote_image_to_shared_media(instance, delete_uploaded_duplicate=bool(self.request.FILES.get('image')))
 		if not instance.image and instance.name:
 			image_path = find_image_for_product_name(instance.name)
 			if image_path:
 				with open(image_path, "rb") as f:
 					instance.image.save(os.path.basename(image_path), File(f), save=True)
+					_promote_image_to_shared_media(instance, delete_uploaded_duplicate=False)
+
+	def perform_update(self, serializer):
+		instance = serializer.save()
+		_promote_image_to_shared_media(instance, delete_uploaded_duplicate=bool(self.request.FILES.get('image')))
 
 from rest_framework.filters import SearchFilter
 
 class ProductViewSet(viewsets.ModelViewSet):
 	authentication_classes = SessionAuthentication, JWTAuthentication
 	permission_classes = IsAuthenticated,
-	queryset = Product.objects.all()
+	queryset = Product.objects.select_related(
+		"shop", "product__media", "product__sub_category__category"
+	).all()
 	serializer_class = ProductSerializer
 	ordering = ['-created_at']
 	filter_backends = [filters.DjangoFilterBackend, SearchFilter]

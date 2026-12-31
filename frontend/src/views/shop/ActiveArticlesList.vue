@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Inventaire Complet</span>
+            <span>{{ translate('stock.fullInventoryTitle') }}</span>
           </div>
         </ion-title>
 
@@ -33,7 +33,7 @@
           id="active-articles-search"
           name="active-articles-search"
           v-model="keyword" 
-          placeholder="Rechercher un article..." 
+          :placeholder="translate('stock.searchArticlePlaceholder')" 
           color="light"
           class="custom-searchbar"
         ></ion-searchbar>
@@ -49,12 +49,12 @@
               id="active-articles-category"
               name="active-articles-category"
               v-model="filterCategoryId"
-              placeholder="Toutes les catégories"
+              :placeholder="translate('stock.allCategories')"
               interface="popover"
               class="custom-select"
               @ionDismiss="removeFocus"
             >
-              <ion-select-option :value="null">Toutes les catégories</ion-select-option>
+              <ion-select-option :value="null">{{ translate('stock.allCategories') }}</ion-select-option>
               <ion-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
                 {{ cat.name }}
               </ion-select-option>
@@ -65,14 +65,14 @@
         <!-- Date range selectors for harmonization -->
         <div class="range-selector-container">
           <div class="date-picker-item">
-            <span class="picker-label">Du :</span>
+            <span class="picker-label">{{ translate('stock.fromLabel') }}</span>
             <ion-datetime-button datetime="active-start-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="active-start-date" name="active-start-date" presentation="date" v-model="startDate" locale="fr-FR"></ion-datetime>
             </ion-modal>
           </div>
           <div class="date-picker-item">
-            <span class="picker-label">Au :</span>
+            <span class="picker-label">{{ translate('stock.toLabel') }}</span>
             <ion-datetime-button datetime="active-end-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="active-end-date" name="active-end-date" presentation="date" v-model="endDate" locale="fr-FR"></ion-datetime>
@@ -83,15 +83,15 @@
 
       <!-- 2. Inventory Summary Bar -->
       <div class="revenue-summary">
-        Articles en boutique : <span class="amount blue-text">{{ totalCount }}</span> 
+        {{ translate('stock.articlesInShop') }} <span class="amount blue-text">{{ totalCount }}</span> 
         <br/>
-        Valeur totale : <span class="amount blue-text">{{ money(serverTotals.market_value) }} BIF</span>
+        {{ translate('stock.totalValue') }} <span class="amount blue-text">{{ money(serverTotals.market_value) }}</span>
       </div>
 
       <!-- 3. Table Header -->
       <div class="table-header">
-        <div class="col article-col italic">Article / Catégorie</div>
-        <div class="col total-col italic text-right">Stock / V : A</div>
+        <div class="col article-col italic">{{ translate('stock.articleCategoryCol') }}</div>
+        <div class="col total-col italic text-right">{{ translate('stock.stockVACol') }}</div>
       </div>
 
       <!-- 4. Products List -->
@@ -118,11 +118,11 @@
         </div>
 
         <div v-if="filteredProducts.length === 0 && !loading" class="empty-state">
-           Aucun article trouvé.
+           {{ translate('stock.noArticleFound') }}
         </div>
       </div>
       <ion-infinite-scroll @ionInfinite="loadMore" :disabled="!hasNextPage">
-        <ion-infinite-scroll-content loading-spinner="bubbles" loading-text="Chargement des articles..."></ion-infinite-scroll-content>
+        <ion-infinite-scroll-content loading-spinner="bubbles" :loading-text="translate('stock.loadingArticles')"></ion-infinite-scroll-content>
       </ion-infinite-scroll>
 
       <ion-progress-bar v-if="loading" type="indeterminate"></ion-progress-bar>
@@ -163,9 +163,10 @@ import {
   addOutline,
   downloadOutline 
 } from 'ionicons/icons';
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 import { productsService } from '../../services/api/products';
+import { translate } from '../../i18n';
 import { categoriesService } from '../../services/api/categories';
 import globalMixins from '../../composables/mixins';
 
@@ -297,6 +298,7 @@ export default {
     }
   },
   methods: {
+    translate,
     onStartDateChange(ev) {
       const val = ev.detail.value;
       if (val) {
@@ -387,6 +389,7 @@ export default {
       ev.target.complete();
     },
     async exportToExcel() {
+       const XLSX = await getXlsx();
        if (this.products.length === 0) {
          this.showToastMsg('Aucune donnée à exporter', 'warning');
          return;
@@ -396,9 +399,9 @@ export default {
          'Article': p.product?.name,
          'Catégorie': this.getCategoryLabel(p),
          'Quantité': p.quantity,
-         'Prix de Vente (BIF)': parseFloat(p.sale_price),
-         'Valeur Stock (BIF)': p.quantity * p.sale_price,
-         'Prix d\'Achat Unitaire (BIF)': p.product?.buy_price || 0
+         'Prix de Vente (FBU)': parseFloat(p.sale_price),
+         'Valeur Stock (FBU)': p.quantity * p.sale_price,
+         'Prix d\'Achat Unitaire (FBU)': p.product?.buy_price || 0
        }));
 
        const ws = XLSX.utils.json_to_sheet(data);
@@ -420,7 +423,7 @@ export default {
     },
     money(val) {
       if (!val) return "0";
-      return parseFloat(val).toLocaleString('fr-FR');
+      return this.number(val);
     },
     getShopFromLocalStorage() {
       try {

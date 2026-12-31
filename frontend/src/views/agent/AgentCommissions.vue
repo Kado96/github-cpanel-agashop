@@ -13,7 +13,7 @@
           </ion-button>
         </ion-buttons>
         <ion-title color="light">
-          💼 Mes Commissions Agent
+          💼 {{ t('agentCommissions.title') }}
         </ion-title>
         <ion-buttons slot="end">
           <ion-button @click="fetchCommissions">
@@ -29,7 +29,7 @@
         <ion-col size="6">
           <ion-card class="stat-card pending-card">
             <ion-card-content>
-              <div class="stat-title">En attente</div>
+              <div class="stat-title">{{ t('agentCommissions.pending') }}</div>
               <div class="stat-amount">{{ formatBIF(totalPending) }}</div>
             </ion-card-content>
           </ion-card>
@@ -37,7 +37,7 @@
         <ion-col size="6">
           <ion-card class="stat-card paid-card">
             <ion-card-content>
-              <div class="stat-title">Payé</div>
+              <div class="stat-title">{{ t('agentCommissions.paid') }}</div>
               <div class="stat-amount">{{ formatBIF(totalPaid) }}</div>
             </ion-card-content>
           </ion-card>
@@ -46,15 +46,15 @@
 
       <!-- Liste des Commissions -->
       <div class="list-header">
-        <h2>Historique des Commissions (10%)</h2>
+        <h2>{{ t('agentCommissions.historyTitle') }}</h2>
       </div>
 
-      <ion-loading :is-open="loading" message="Chargement des commissions..."></ion-loading>
+      <ion-loading :is-open="loading" :message="t('agentCommissions.loading')"></ion-loading>
 
       <div v-if="!loading && commissions.length === 0" class="empty-state">
         <ion-icon :icon="walletOutline" class="empty-icon"></ion-icon>
-        <p>Aucune commission enregistrée pour le moment.</p>
-        <small>Les commissions sont automatiquement générées (10%) lorsqu'une boutique souscrit un abonnement LumiCash.</small>
+        <p>{{ t('agentCommissions.emptyTitle') }}</p>
+        <small>{{ t('agentCommissions.emptySubtitle') }}</small>
       </div>
 
       <ion-list v-else>
@@ -66,14 +66,14 @@
             class="item-icon"
           ></ion-icon>
           <ion-label>
-            <h3>{{ item.shop_name || 'Boutique AgaShop' }}</h3>
-            <p>{{ item.notes || 'Commission sur abonnement' }}</p>
+            <h3>{{ item.shop_name || t('agentCommissions.defaultShopName') }}</h3>
+            <p>{{ item.notes || t('agentCommissions.defaultNotes') }}</p>
             <p class="date-text">{{ formatDate(item.created_at) }}</p>
           </ion-label>
           <div slot="end" class="amount-badge">
             <span class="amount-val">+{{ formatBIF(item.amount) }}</span>
             <ion-badge :color="item.status === 'PAID' ? 'success' : 'warning'" class="status-badge">
-              {{ item.status === 'PAID' ? 'Payé' : 'En attente' }}
+              {{ item.status === 'PAID' ? t('agentCommissions.paid') : t('agentCommissions.pending') }}
             </ion-badge>
           </div>
         </ion-item>
@@ -104,6 +104,7 @@ import {
 } from '@ionic/vue';
 import { arrowBackOutline, refreshOutline, walletOutline, cashOutline } from 'ionicons/icons';
 import { axiosService } from '@/plugins/axios';
+import { formatMoney, translate } from '@/i18n';
 
 export default {
   name: 'AgentCommissions',
@@ -152,6 +153,7 @@ export default {
     this.fetchCommissions();
   },
   methods: {
+    t: translate,
     async fetchCommissions() {
       this.loading = true;
       try {
@@ -164,8 +166,7 @@ export default {
       }
     },
     formatBIF(amount) {
-      if (!amount) return '0 BIF';
-      return new Intl.NumberFormat('fr-BI', { maximumFractionDigits: 0 }).format(amount) + ' BIF';
+      return formatMoney(amount);
     },
     formatDate(dateStr) {
       if (!dateStr) return '';

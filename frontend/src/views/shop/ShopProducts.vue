@@ -14,13 +14,13 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span class="main-title">Catalogue Produits</span>
+            <span class="main-title">{{ translate('products.catalogTitle') }}</span>
             <div class="header-badges">
               <ion-badge color="light" class="shop-count-badge">
-                {{ shopProductsCount }} en boutique
+                {{ shopProductsCount }} {{ translate('products.inShopBadge') }}
               </ion-badge>
               <ion-badge v-if="basicProductsCount" color="secondary" class="catalog-count-badge">
-                {{ basicProductsCount }} catalogue
+                {{ basicProductsCount }} {{ translate('products.catalogBadge') }}
               </ion-badge>
             </div>
           </div>
@@ -43,7 +43,7 @@
         <ion-searchbar 
           id="shop-catalog-search"
           v-model="searchKeyword" 
-          placeholder="Rechercher un produit..." 
+          :placeholder="translate('products.searchPlaceholder')" 
           show-clear-button="always"
           color="light"
           class="custom-searchbar"
@@ -58,13 +58,13 @@
         <ion-select
           id="shop-filter-category"
           name="filter_category"
-          :interface-options="{ header: 'Catégorie' }"
+          :interface-options="{ header: translate('products.category') }"
           v-model="filterCategoryId"
-          placeholder="Catégorie"
+          :placeholder="translate('products.category')"
           interface="alert"
           @ionChange="onFilterCategoryChange"
         >
-          <ion-select-option :value="null">Toutes les catégories</ion-select-option>
+          <ion-select-option :value="null">{{ translate('products.allCategories') }}</ion-select-option>
           <ion-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
             {{ cat.name }}
           </ion-select-option>
@@ -74,13 +74,13 @@
         <ion-select
           id="shop-filter-sub-category"
           name="filter_sub_category"
-          :interface-options="{ header: 'Sous-catégorie' }"
+          :interface-options="{ header: translate('products.subCategory') }"
           v-model="filterSubCategoryId"
-          placeholder="Sous-catégorie"
+          :placeholder="translate('products.subCategory')"
           interface="alert"
           :disabled="!filterCategoryId"
         >
-          <ion-select-option :value="null">Toutes les sous-catégories</ion-select-option>
+          <ion-select-option :value="null">{{ translate('products.allSubCategories') }}</ion-select-option>
           <ion-select-option v-for="sub in filterSubCategories" :key="sub.id" :value="sub.id">
             {{ sub.name }}
           </ion-select-option>
@@ -101,7 +101,7 @@
             <p class="art-cat">{{ getCategoryLabel(basic) }}</p>
             <div v-if="isInShop(basic.id)" class="product-shop-info">
                <p class="qty-label">Stock: <ion-text color="primary">{{ getShopProduct(basic.id)?.quantity || 0 }}</ion-text></p>
-               <p class="price-label">Prix: <ion-text color="success">{{ money(getShopProduct(basic.id)?.sale_price) }} BIF</ion-text></p>
+               <p class="price-label">Prix: <ion-text color="success">{{ money(getShopProduct(basic.id)?.sale_price) }}</ion-text></p>
             </div>
             <p v-else class="not-in-shop">Non présent dans votre boutique</p>
           </ion-label>
@@ -152,7 +152,7 @@
         </ion-label>
       </ion-item>
       <ion-infinite-scroll @ionInfinite="loadMore" :disabled="!hasNextPage && !hasMoreBasic" id="shop-infinite-scroll">
-        <ion-infinite-scroll-content loading-spinner="bubbles" loading-text="Chargement des produits..."></ion-infinite-scroll-content>
+        <ion-infinite-scroll-content loading-spinner="bubbles" :loading-text="translate('products.loadingProducts')"></ion-infinite-scroll-content>
       </ion-infinite-scroll>
     </ion-list>
   </ion-content>
@@ -235,7 +235,7 @@
     downloadOutline,
     trashOutline
   } from 'ionicons/icons'
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 import { defineAsyncComponent } from 'vue';
 
@@ -246,6 +246,7 @@ import ChangeProductPrice from '../../components/shop/ChangeProductPrice.vue';
 import StockProduct from '../../components/shop/StockProduct.vue';
 import { shopsService, productsService, basicProductsService, categoriesService, subCategoriesService } from '../../services/api';
 import globalMixins from '../../composables/mixins';
+import { translate } from '../../i18n';
 import { axiosService } from '../../plugins/axios';
   
   /**
@@ -534,6 +535,7 @@ export default {
             return (this.$store.state.products || []).find(p => p.product && p.product.id === basicId);
         },
         async exportToExcel() {
+            const XLSX = await getXlsx();
             if (this.basicProducts.length === 0) {
                 this.showTostMsg('Aucun produit à exporter', 'warning');
                 return;
@@ -712,7 +714,8 @@ export default {
             this.errorOrRefresh(err, () => this.deleteBasicProduct(productId));
           }
         },
-        async analyzeDuplicates() {
+        translate,
+    async analyzeDuplicates() {
           this.blurActiveElement();
           const list = this.basicProducts || [];
           if (list.length === 0) return;

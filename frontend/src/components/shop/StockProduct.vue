@@ -12,7 +12,7 @@
               <ion-icon slot="icon-only" :icon="arrowBackOutline"></ion-icon>
             </ion-button>
           </ion-buttons>
-          <ion-title color="light">Stock de : {{ productProp?.name }} {{ money(productProp?.sale_price) }} BIF</ion-title>
+        <ion-title color="light">Stock de : {{ productProp?.name }} {{ money(productProp?.sale_price) }}</ion-title>
           <ion-buttons slot="end">
             <ion-button id="stock-product-close-btn" name="close-button" color="light" @click="performClose">
               <ion-icon :icon="close"></ion-icon>

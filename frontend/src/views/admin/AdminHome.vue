@@ -14,30 +14,32 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Tableau de bord Admin</span>
+            <span>{{ t('adminHome.title') }}</span>
           </div>
         </ion-title>
+        <ion-buttons slot="end">
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
     <ion-content class="admin-content">
       <div class="welcome-section">
-        <h2>Bienvenue, Administrateur</h2>
-        <p>Gérez votre plateforme et vos boutiques</p>
+        <h2>{{ t('adminHome.welcome') }}</h2>
+        <p>{{ t('adminHome.subtitle') }}</p>
       </div>
 
       <ion-grid class="ion-no-padding ion-margin-horizontal">
         <ion-row>
-          <ion-col v-for="menu in visibleMenus" :key="menu.name" size="6" size-md="4" class="menu-col">
+          <ion-col v-for="menu in visibleMenus" :key="menu.key" size="6" size-md="4" class="menu-col">
             <div 
               class="menu-card" 
-              :class="{ 'logout-card': menu.name === 'Deconnexion' }"
+              :class="{ 'logout-card': menu.key === 'logout' }"
               @click="goTo(menu)"
             >
-              <div class="icon-wrapper" :style="{ backgroundColor: menu.name === 'Deconnexion' ? '#fee2e2' : '#f1f5f9' }">
-                <ion-icon :icon="menu.icon" :color="menu.name === 'Deconnexion' ? 'danger' : menu.color"></ion-icon>
+              <div class="icon-wrapper" :style="{ backgroundColor: menu.key === 'logout' ? '#fee2e2' : '#f1f5f9' }">
+                <ion-icon :icon="menu.icon" :color="menu.key === 'logout' ? 'danger' : menu.color"></ion-icon>
               </div>
-              <span class="menu-label">{{ menu.name }}</span>
+              <span class="menu-label">{{ t(menu.labelKey) }}</span>
             </div>
           </ion-col>
         </ion-row>
@@ -70,6 +72,7 @@ import {
   storefrontOutline,
   settingsOutline
 } from 'ionicons/icons'
+import { translate } from '../../i18n'
 
 /**
  * Composant AdminHome
@@ -92,11 +95,11 @@ export default {
   data(){
     return{
       menus:[
-        {name:"Catalogue", route:"/admin/basic-products", icon:fastFoodOutline, color: "primary"},
-        {name:"Agents", route:"/admin/users", icon:peopleOutline, color: "secondary"},
-        {name:"Boutiques", route:"/admin/shops", icon:storefrontOutline, color: "tertiary"},
-        {name:"Paramètres", route:"/admin/settings", icon:settingsOutline, color: "success"},
-        {name:"Déconnexion", route:"/logout", icon:logOutIcon, color: "danger"},
+        {key: 'catalog', labelKey: 'adminHome.menus.catalog', route:"/admin/basic-products", icon:fastFoodOutline, color: "primary"},
+        {key: 'agents', labelKey: 'adminHome.menus.agents', route:"/admin/users", icon:peopleOutline, color: "secondary"},
+        {key: 'shops', labelKey: 'adminHome.menus.shops', route:"/admin/shops", icon:storefrontOutline, color: "tertiary"},
+        {key: 'settings', labelKey: 'adminHome.menus.settings', route:"/admin/settings", icon:settingsOutline, color: "success"},
+        {key: 'logout', labelKey: 'adminHome.menus.logout', route:"/logout", icon:logOutIcon, color: "danger"},
       ],
       home,
     }
@@ -119,22 +122,23 @@ export default {
   },
   ionViewWillEnter() {
     this.$store.commit('SET_HELP_CONTEXT', {
-      title: 'Tableau de Bord Administrateur',
-      description: 'Bienvenue dans la tour de contrôle. Vous avez ici la main sur les fondations de la plateforme AgaShop : Catalogue Maître, Comptes et Boutiques.',
+      title: this.t('adminHome.helpTitle'),
+      description: this.t('adminHome.helpDescription'),
       elements: [
-        { type: 'Système', label: 'Boutiques', desc: 'Pilotez l\'ensemble des points de vente, surveillez les essais et gérez les abonnements.' },
-        { type: 'Sécurité', label: 'Agents', desc: 'Gérez la liste des agents et des administrateurs ayant accès au système.' },
-        { type: 'Référence', label: 'Catalogue', desc: 'Modifiez les produits globaux qui servent de base à tous les nouveaux inventaires.' }
+        { type: this.t('adminHome.helpEl1Type'), label: this.t('adminHome.menus.shops'), desc: this.t('adminHome.helpEl1Desc') },
+        { type: this.t('adminHome.helpEl2Type'), label: this.t('adminHome.menus.agents'), desc: this.t('adminHome.helpEl2Desc') },
+        { type: this.t('adminHome.helpEl3Type'), label: this.t('adminHome.menus.catalog'), desc: this.t('adminHome.helpEl3Desc') }
       ],
       faq: [
-        { question: 'Comment créer un agent ?', answer: 'Allez dans "Agents" et utilisez le bouton Ajouter. Un agent peut voir ses propres boutiques rattachées.' },
-        { question: 'Où changer mon mot de passe ?', answer: 'Accédez aux "Paramètres" pour mettre à jour vos informations de compte.' }
+        { question: this.t('adminHome.helpFaq1Q'), answer: this.t('adminHome.helpFaq1A') },
+        { question: this.t('adminHome.helpFaq2Q'), answer: this.t('adminHome.helpFaq2A') }
       ]
     });
   },
   methods:{
+    t: translate,
     goTo(menu){
-      if(menu.name === "Déconnexion" || menu.name === "Deconnexion")
+      if(menu.key === 'logout')
         this.exit()
       else
         this.$router.push(menu.route)
@@ -142,12 +146,12 @@ export default {
     async exit() {
       const alert = await alertController
         .create({
-          header: 'Déconnexion',
-          message: 'Voulez-vous vous déconnecter ?',
+          header: this.t('adminHome.logoutHeader'),
+          message: this.t('adminHome.logoutMessage'),
           buttons: [
-            { text: 'Non', role: 'cancel' },
+            { text: this.t('common.no'), role: 'cancel' },
             {
-              text: 'Oui',
+              text: this.t('common.yes'),
               handler:()=>{
                 this.$store.state.user = null
                 localStorage.removeItem('user')

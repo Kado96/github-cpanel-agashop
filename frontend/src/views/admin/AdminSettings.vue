@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Paramètres</span>
+            <span>{{ t('adminSettings.title') }}</span>
           </div>
         </ion-title>
       </ion-toolbar>
@@ -23,19 +23,19 @@
     <ion-content>
       <ion-list class="ion-margin">
         <ion-list-header>
-          <ion-label>Paramètres de l'application</ion-label>
+          <ion-label>{{ t('adminSettings.appSettings') }}</ion-label>
         </ion-list-header>
 
         <!-- Section Général -->
         <ion-item-group>
           <ion-item-divider>
-            <ion-label>Général</ion-label>
+            <ion-label>{{ t('adminSettings.general') }}</ion-label>
           </ion-item-divider>
 
           <ion-item>
             <ion-icon slot="start" :icon="informationCircleOutline" color="primary"></ion-icon>
             <ion-label>
-              <h2>Version de l'application</h2>
+              <h2>{{ t('adminSettings.appVersion') }}</h2>
               <p>1.0.0</p>
             </ion-label>
           </ion-item>
@@ -43,7 +43,7 @@
           <ion-item>
             <ion-icon slot="start" :icon="serverOutline" color="primary"></ion-icon>
             <ion-label>
-              <h2>Serveur API</h2>
+              <h2>{{ t('adminSettings.apiServer') }}</h2>
               <p>{{ apiUrl }}</p>
             </ion-label>
           </ion-item>
@@ -52,14 +52,14 @@
         <!-- Section Compte -->
         <ion-item-group>
           <ion-item-divider>
-            <ion-label>Compte</ion-label>
+            <ion-label>{{ t('adminSettings.account') }}</ion-label>
           </ion-item-divider>
 
           <ion-item button @click="viewProfile">
             <ion-icon slot="start" :icon="personOutline" color="primary"></ion-icon>
             <ion-label>
-              <h2>Mon profil</h2>
-              <p>Voir et modifier mes informations</p>
+              <h2>{{ t('adminSettings.myProfile') }}</h2>
+              <p>{{ t('adminSettings.myProfileDesc') }}</p>
             </ion-label>
             <ion-icon slot="end" :icon="chevronForwardOutline"></ion-icon>
           </ion-item>
@@ -67,8 +67,8 @@
           <ion-item button @click="changePassword">
             <ion-icon slot="start" :icon="lockClosedOutline" color="primary"></ion-icon>
             <ion-label>
-              <h2>Changer le mot de passe</h2>
-              <p>Modifier mon mot de passe</p>
+              <h2>{{ t('adminSettings.changePassword') }}</h2>
+              <p>{{ t('adminSettings.changePasswordDesc') }}</p>
             </ion-label>
             <ion-icon slot="end" :icon="chevronForwardOutline"></ion-icon>
           </ion-item>
@@ -77,14 +77,14 @@
         <!-- Section Notifications -->
         <ion-item-group>
           <ion-item-divider>
-            <ion-label>Notifications</ion-label>
+            <ion-label>{{ t('adminSettings.notifications') }}</ion-label>
           </ion-item-divider>
 
           <ion-item>
             <ion-icon slot="start" :icon="notificationsOutline" color="primary"></ion-icon>
             <ion-label>
-              <h2>Notifications push</h2>
-              <p>Recevoir des notifications</p>
+              <h2>{{ t('adminSettings.pushNotifications') }}</h2>
+              <p>{{ t('adminSettings.pushNotificationsDesc') }}</p>
             </ion-label>
             <ion-toggle v-model="settings.pushNotifications" @ionChange="saveSettings"></ion-toggle>
           </ion-item>
@@ -92,8 +92,8 @@
           <ion-item>
             <ion-icon slot="start" :icon="mailOutline" color="primary"></ion-icon>
             <ion-label>
-              <h2>Notifications email</h2>
-              <p>Recevoir des emails</p>
+              <h2>{{ t('adminSettings.emailNotifications') }}</h2>
+              <p>{{ t('adminSettings.emailNotificationsDesc') }}</p>
             </ion-label>
             <ion-toggle v-model="settings.emailNotifications" @ionChange="saveSettings"></ion-toggle>
           </ion-item>
@@ -102,14 +102,14 @@
         <!-- Section Sécurité -->
         <ion-item-group>
           <ion-item-divider>
-            <ion-label>Sécurité</ion-label>
+            <ion-label>{{ t('adminSettings.security') }}</ion-label>
           </ion-item-divider>
 
           <ion-item button @click="clearCache">
             <ion-icon slot="start" :icon="trashOutline" color="warning"></ion-icon>
             <ion-label>
-              <h2>Vider le cache</h2>
-              <p>Supprimer les données en cache</p>
+              <h2>{{ t('adminSettings.clearCache') }}</h2>
+              <p>{{ t('adminSettings.clearCacheDesc') }}</p>
             </ion-label>
             <ion-icon slot="end" :icon="chevronForwardOutline"></ion-icon>
           </ion-item>
@@ -117,8 +117,8 @@
           <ion-item button @click="logout">
             <ion-icon slot="start" :icon="logOutOutline" color="danger"></ion-icon>
             <ion-label>
-              <h2>Déconnexion</h2>
-              <p>Se déconnecter de l'application</p>
+              <h2>{{ t('adminSettings.logout') }}</h2>
+              <p>{{ t('adminSettings.logoutDesc') }}</p>
             </ion-label>
             <ion-icon slot="end" :icon="chevronForwardOutline"></ion-icon>
           </ion-item>
@@ -127,14 +127,14 @@
         <!-- Section Aide -->
         <ion-item-group>
           <ion-item-divider>
-            <ion-label>Aide</ion-label>
+            <ion-label>{{ t('adminSettings.help') }}</ion-label>
           </ion-item-divider>
 
           <ion-item button @click="showHelp">
             <ion-icon slot="start" :icon="helpCircleOutline" color="primary"></ion-icon>
             <ion-label>
-              <h2>Aide</h2>
-              <p>Documentation et support</p>
+              <h2>{{ t('adminSettings.help') }}</h2>
+              <p>{{ t('adminSettings.helpDesc') }}</p>
             </ion-label>
             <ion-icon slot="end" :icon="chevronForwardOutline"></ion-icon>
           </ion-item>
@@ -142,8 +142,8 @@
           <ion-item button @click="showAbout">
             <ion-icon slot="start" :icon="informationCircleOutline" color="primary"></ion-icon>
             <ion-label>
-              <h2>À propos</h2>
-              <p>Informations sur l'application</p>
+              <h2>{{ t('adminSettings.about') }}</h2>
+              <p>{{ t('adminSettings.aboutDesc') }}</p>
             </ion-label>
             <ion-icon slot="end" :icon="chevronForwardOutline"></ion-icon>
           </ion-item>
@@ -189,6 +189,7 @@ import {
 
 import { authService } from '../../services/api';
 import { Capacitor } from '@capacitor/core';
+import { translate } from '../../i18n';
 
 /**
  * Composant AdminSettings
@@ -245,6 +246,7 @@ export default {
     this.loadSettings();
   },
   methods: {
+    t: translate,
     goHome() {
       const user = this.$store.state.user;
       const groups = user?.groups || [];
@@ -270,17 +272,17 @@ export default {
     },
     saveSettings() {
       localStorage.setItem('app_settings', JSON.stringify(this.settings));
-      this.showTostMsg('Paramètres sauvegardés.', 'success', 2000);
+      this.showTostMsg(this.t('adminSettings.settingsSaved'), 'success', 2000);
     },
     async viewProfile() {
       const user = this.active_user;
       const fullname = `${user?.first_name || ''} ${user?.last_name || ''}`.trim();
-      const email = user?.email || user?.username || 'Non défini';
+      const email = user?.email || user?.username || this.t('adminSettings.undefined');
 
       const alert = await alertController.create({
-        header: 'Mon profil',
-        message: `Nom : ${fullname || 'Non défini'}\nEmail : ${email}`,
-        buttons: ['OK']
+        header: this.t('adminSettings.myProfile'),
+        message: `${this.t('adminSettings.nameLabel')} : ${fullname || this.t('adminSettings.undefined')}\n${this.t('adminSettings.emailLabel')} : ${email}`,
+        buttons: [this.t('common.ok')]
       });
       await alert.present();
     },
@@ -290,24 +292,24 @@ export default {
 
       if (!email) {
         const alert = await alertController.create({
-          header: 'Changer le mot de passe',
-          message: "Impossible de retrouver votre adresse e‑mail. Contactez un administrateur pour réinitialiser votre mot de passe.",
-          buttons: ['OK']
+          header: this.t('adminSettings.changePassword'),
+          message: this.t('adminSettings.emailNotFound'),
+          buttons: [this.t('common.ok')]
         });
         await alert.present();
         return;
       }
 
       const alert = await alertController.create({
-        header: 'Changer le mot de passe',
-        message: `Un nouveau mot de passe va être généré et envoyé à cette adresse :\n\n${email}\n\nVoulez-vous continuer ?`,
+        header: this.t('adminSettings.changePassword'),
+        message: `${this.t('adminSettings.resetPasswordConfirmPrefix')}\n\n${email}\n\n${this.t('adminSettings.resetPasswordConfirmSuffix')}`,
         buttons: [
           {
-            text: 'Annuler',
+            text: this.t('common.cancel'),
             role: 'cancel'
           },
           {
-            text: 'Confirmer',
+            text: this.t('common.confirm'),
             handler: () => {
               this.performSelfPasswordReset(email);
             }
@@ -319,13 +321,13 @@ export default {
     async performSelfPasswordReset(email) {
       try {
         const res = await authService.resetPassword(email.trim());
-        const statusMsg = res.data?.status || "Un nouveau mot de passe a été envoyé à votre adresse e‑mail.";
+        const statusMsg = res.data?.status || this.t('adminSettings.resetPasswordSent');
         const emailSent = res.data?.email_sent;
 
         if (emailSent === false) {
           this.showTostMsg(
             statusMsg ||
-            "Le mot de passe a été réinitialisé, mais l'envoi de l'e‑mail a échoué. Contactez l'administrateur pour récupérer le nouveau mot de passe.",
+            this.t('adminSettings.resetPasswordEmailFailed'),
             "warning",
             10000
           );
@@ -339,7 +341,7 @@ export default {
         } else {
           console.error('Erreur lors de la réinitialisation du mot de passe:', err);
           this.showTostMsg(
-            "Impossible de changer le mot de passe pour le moment. Veuillez réessayer plus tard ou contacter l'administrateur.",
+            this.t('adminSettings.resetPasswordError'),
             "danger",
             7000
           );
@@ -348,19 +350,19 @@ export default {
     },
     async clearCache() {
       const alert = await alertController.create({
-        header: 'Vider le cache',
-        message: 'Êtes-vous sûr de vouloir vider le cache ?',
+        header: this.t('adminSettings.clearCache'),
+        message: this.t('adminSettings.clearCacheConfirm'),
         buttons: [
           {
-            text: 'Annuler',
+            text: this.t('common.cancel'),
             role: 'cancel'
           },
           {
-            text: 'Vider',
+            text: this.t('adminSettings.clearAction'),
             role: 'destructive',
             handler: () => {
               localStorage.removeItem('app_settings');
-              this.showTostMsg('Cache vidé avec succès.', 'success', 2000);
+              this.showTostMsg(this.t('adminSettings.cacheCleared'), 'success', 2000);
             }
           }
         ]
@@ -369,15 +371,15 @@ export default {
     },
     async logout() {
       const alert = await alertController.create({
-        header: 'Déconnexion',
-        message: 'Êtes-vous sûr de vouloir vous déconnecter ?',
+        header: this.t('adminSettings.logout'),
+        message: this.t('adminSettings.logoutConfirm'),
         buttons: [
           {
-            text: 'Annuler',
+            text: this.t('common.cancel'),
             role: 'cancel'
           },
           {
-            text: 'Déconnexion',
+            text: this.t('adminSettings.logout'),
             role: 'destructive',
             handler: () => {
               localStorage.removeItem('access_token');
@@ -393,17 +395,17 @@ export default {
     },
     async showHelp() {
       const alert = await alertController.create({
-        header: 'Aide',
-        message: 'Pour toute assistance, veuillez contacter le support technique.',
-        buttons: ['OK']
+        header: this.t('adminSettings.help'),
+        message: this.t('adminSettings.helpMessage'),
+        buttons: [this.t('common.ok')]
       });
       await alert.present();
     },
     async showAbout() {
       const alert = await alertController.create({
-        header: 'À propos',
-        message: 'AgaShop - Application de gestion de boutique\nVersion 1.0.0\n\n© 2025 AgaShop. Tous droits réservés.',
-        buttons: ['OK']
+        header: this.t('adminSettings.about'),
+        message: this.t('adminSettings.aboutMessage'),
+        buttons: [this.t('common.ok')]
       });
       await alert.present();
     }

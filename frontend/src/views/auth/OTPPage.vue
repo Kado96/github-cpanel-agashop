@@ -15,7 +15,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Vérification OTP</span>
+            <span>{{ t('otp.title') }}</span>
           </div>
         </ion-title>
       </ion-toolbar>
@@ -26,12 +26,12 @@
     
   <ion-list lines="none">
     <ion-list-header class="ion-margin">
-      <ion-label>Valider votre Compte</ion-label>
+      <ion-label>{{ t('otp.header') }}</ion-label>
     </ion-list-header>
 
     <ion-item class="ion-margin" lines="none">
       <ion-label size="small">
-        Veuillez ecrire le code envoyé à l'adresse email  <span class="font-italic">{{ otp_user?maskValue(otp_user.email):'******' }} </span>
+        {{ t('otp.instruction') }} <span class="font-italic">{{ otp_user?maskValue(otp_user.email):'******' }} </span>
         <ion-row class="ion-padding-top ion-text-center">
           <ion-col v-for="otp,i in otpString">
             <ion-input 
@@ -48,7 +48,7 @@
           </ion-col>
         </ion-row>`
         <ion-text class="error" v-if="errors.otp.empty" color="danger">
-            * OTP incomplet
+            {{ t('otp.incomplete') }}
         </ion-text>
         <ion-button
             id="otp-validate-btn"
@@ -58,10 +58,10 @@
             @click="validateOtp"
             >
             <ion-spinner v-if="loading" slot="start"></ion-spinner>
-            <ion-text >Valider</ion-text>
+            <ion-text >{{ t('otp.validate') }}</ion-text>
         </ion-button>
         <ion-text class="error"  color="danger">
-           <a id="otp-resend-link" @click="resendOtp">Renvoyer le code</a>
+           <a id="otp-resend-link" @click="resendOtp">{{ t('otp.resend') }}</a>
         </ion-text>
       </ion-label>
 
@@ -99,6 +99,7 @@ import {
     arrowBackOutline,
 } from 'ionicons/icons'
 import { accountsService } from '../../services/api'
+import { translate } from '../../i18n'
 
 /**
  * Composant OTPPage
@@ -152,6 +153,9 @@ export default {
         }
     },
     methods:{
+        t(key){
+            return translate(key)
+        },
         handlerOtp(event, prev, next, index) {
 
             let nextEl = document.getElementById(next)
@@ -247,7 +251,7 @@ export default {
         resendOtp(){
             accountsService.resendOtp()
             .then(()=>{
-                this.showTostMsg("Code OTP renvoyé avec succès","success",5000)
+                this.showTostMsg(this.t('otp.resendSuccess'),"success",5000)
             }).catch((err)=>{
                 this.errorOrRefresh(err, () => this.resendOtp())
             })

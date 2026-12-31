@@ -47,7 +47,7 @@
           <ion-col size="6" size-md="4" size-lg="3" v-for="item in mediaItems" :key="item.id">
             <div class="media-card" :class="{ 'selected': selectedId === item.id }" @click="selectItem(item)">
               <div class="image-container">
-                <img :src="item.file" :alt="item.name" loading="lazy" />
+                <img :src="item.file_url || item.file" :alt="item.name" loading="lazy" />
               </div>
               <div class="media-info">
                 <p class="media-name">{{ item.name || 'Sans nom' }}</p>

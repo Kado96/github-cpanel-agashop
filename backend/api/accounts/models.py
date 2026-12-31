@@ -37,9 +37,20 @@ class Account(models.Model):
     # du même numéro sur plusieurs comptes. La validation d'unicité est gérée
     # uniquement côté email/username.
     phone_number = models.CharField(max_length=16, null=True, blank=True)
+    preferred_language = models.CharField(
+        max_length=5,
+        choices=(('fr', 'Français'), ('en', 'English'), ('rn', 'Kirundi')),
+        default='fr',
+    )
     otp_code = models.CharField(max_length=5, editable=False, null=True)
     otp_expire_at = models.DateTimeField(blank=True, null=True)   
     email_validated = models.BooleanField(default=False)
+    notification_internal_enabled = models.BooleanField(default=True)
+    notification_email_enabled = models.BooleanField(default=True)
+    notification_sms_enabled = models.BooleanField(default=True)
+    notification_internal_enabled = models.BooleanField(default=True)
+    notification_email_enabled = models.BooleanField(default=True)
+    notification_sms_enabled = models.BooleanField(default=True)
 
     created_at = models.DateField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

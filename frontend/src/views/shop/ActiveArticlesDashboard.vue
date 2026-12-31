@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Articles Actifs</span>
+            <span>{{ translate('stock.activeArticlesTitle') }}</span>
           </div>
         </ion-title>
       </ion-toolbar>
@@ -24,25 +24,25 @@
     <ion-content class="active-articles-dashboard-content">
       <!-- 1. Header Card: Stock Summary -->
       <div class="summary-box">
-        <h2 class="summary-title">Bilan de mon Inventaire</h2>
+        <h2 class="summary-title">{{ translate('stock.inventorySummary') }}</h2>
         <div class="summary-row">
-          <span class="summary-label">Valeur Marchande :</span>
-          <span class="summary-value blue-text">{{ money(totalValue) }} BIF</span>
+          <span class="summary-label">{{ translate('stock.marketValue') }}</span>
+          <span class="summary-value blue-text">{{ money(totalValue) }}</span>
         </div>
         <div class="summary-row">
-          <span class="summary-label">Coût du Stock :</span>
-          <span class="summary-value red-text">{{ money(totalCost) }} BIF</span>
+          <span class="summary-label">{{ translate('stock.stockCost') }}</span>
+          <span class="summary-value red-text">{{ money(totalCost) }}</span>
         </div>
         <div class="summary-row">
-          <span class="summary-label">Références :</span>
-          <span class="summary-value">{{ productsCount }} articles</span>
+          <span class="summary-label">{{ translate('stock.references') }}</span>
+          <span class="summary-value">{{ productsCount }} {{ translate('stock.articlesUnit') }}</span>
         </div>
       </div>
 
       <!-- 2. Action Buttons -->
       <div class="actions-group">
         <ion-button expand="block" fill="outline" color="dark" class="btn-rect" @click="viewHistory">
-          Consulter l'inventaire complet
+          {{ translate('stock.viewFullInventory') }}
         </ion-button>
       </div>
 
@@ -77,7 +77,7 @@
             </g>
 
             <text x="50" y="50" class="donut-center-text" text-anchor="middle" dominant-baseline="middle">
-              Valeur par Catégorie
+              {{ translate('stock.valueByCategory') }}
             </text>
           </svg>
         </div>
@@ -88,18 +88,18 @@
             <span class="pill-dot" :style="{ backgroundColor: item.color }"></span>
             <span class="pill-name">{{ item.name }}</span>
           </div>
-          <span class="pill-name-main">Catégories</span>
+          <span class="pill-name-main">{{ translate('stock.categories') }}</span>
         </div>
       </div>
 
       <!-- 3b. Quantity Map Section (Alternative View) -->
       <div class="chart-area quantity-map-container" v-if="currentView === 'quantities'">
         <div class="top-articles-box">
-          <h3 class="box-title">Classement des Articles (Valeur)</h3>
+          <h3 class="box-title">{{ translate('stock.articlesRankingValue') }}</h3>
           <div v-for="(art, i) in topArticles" :key="i" class="art-row">
             <span class="art-rank">{{ i + 1 }}.</span>
             <span class="art-name">{{ art.name }}</span>
-            <span class="art-val">{{ money(art.value) }} BIF</span>
+            <span class="art-val">{{ money(art.value) }}</span>
           </div>
         </div>
       </div>
@@ -107,10 +107,10 @@
       <!-- 4. Toggle Pills -->
       <div class="view-toggle-pills">
         <ion-button :color="currentView === 'donut' ? 'success' : 'light'" class="pill-btn-ion" @click="currentView = 'donut'">
-          Répartition Valeur
+          {{ translate('stock.valueBreakdown') }}
         </ion-button>
         <ion-button :color="currentView === 'quantities' ? 'success' : 'light'" class="pill-btn-ion" @click="currentView = 'quantities'">
-          Analyse Articles
+          {{ translate('stock.articlesAnalysis') }}
         </ion-button>
       </div>
 
@@ -132,6 +132,7 @@ import {
 } from '@ionic/vue';
 import { arrowBackOutline } from 'ionicons/icons';
 import { productsService } from '../../services/api/products';
+import { translate } from '../../i18n';
 
 const CHART_COLORS = [
   '#4E79A7', '#F28E2B', '#E15759', '#76B7B2', '#59A14F', '#EDC948',
@@ -157,6 +158,7 @@ export default {
   },
   data() {
     return {
+      translate,
       arrowBackOutline,
       currentView: 'donut',
       totalValue: 0,
@@ -263,7 +265,7 @@ export default {
     },
     money(val) {
       if (!val) return "0";
-      return parseFloat(val).toLocaleString('fr-FR');
+      return this.number(val);
     },
     getShopFromLocalStorage() {
       try {

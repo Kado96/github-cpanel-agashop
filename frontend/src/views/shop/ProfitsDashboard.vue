@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Bénéfices</span>
+            <span>{{ translate('profits.dashboardTitle') }}</span>
           </div>
         </ion-title>
       </ion-toolbar>
@@ -24,23 +24,23 @@
     <ion-content class="profits-dashboard-content">
       <!-- 1. Header Card: Totals -->
       <div class="summary-banner">
-        <h2 class="summary-title">Rapport de Rentabilité</h2>
+        <h2 class="summary-title">{{ translate('profits.profitabilityReport') }}</h2>
         
         <div class="summary-sections">
           <div class="summary-box">
-            <span class="box-label">Cette Semaine</span>
+            <span class="box-label">{{ translate('profits.thisWeek') }}</span>
             <div class="box-details">
               <div class="detail-row">
-                <span>Marge :</span>
+                <span>{{ translate('profits.marginColon') }}</span>
                 <span class="green-text">+{{ money(weeklyProfitSales) }}</span>
               </div>
               <div class="detail-row">
-                <span>Dépenses :</span>
+                <span>{{ translate('profits.expensesColon') }}</span>
                 <span class="red-text">-{{ money(weeklyExpenses) }}</span>
               </div>
               <div class="detail-divider"></div>
               <div class="detail-row result">
-                <span>Net :</span>
+                <span>{{ translate('profits.netColon') }}</span>
                 <span :class="weeklyTrueNet >= 0 ? 'green-text' : 'red-text'">
                   {{ weeklyTrueNet >= 0 ? '' : '-' }}{{ money(Math.abs(weeklyTrueNet)) }}
                 </span>
@@ -51,19 +51,19 @@
           <div class="vertical-divider"></div>
 
           <div class="summary-box">
-            <span class="box-label">Année {{ currentYear }}</span>
+            <span class="box-label">{{ translate('profits.yearPrefix') }} {{ currentYear }}</span>
             <div class="box-details">
               <div class="detail-row">
-                <span>Marge :</span>
+                <span>{{ translate('profits.marginColon') }}</span>
                 <span class="green-text">+{{ money(yearlyProfitSales) }}</span>
               </div>
               <div class="detail-row">
-                <span>Dépenses :</span>
+                <span>{{ translate('profits.expensesColon') }}</span>
                 <span class="red-text">-{{ money(yearlyExpenses) }}</span>
               </div>
               <div class="detail-divider"></div>
               <div class="detail-row result">
-                <span>Net :</span>
+                <span>{{ translate('profits.netColon') }}</span>
                 <span :class="yearlyTrueNet >= 0 ? 'green-text' : 'red-text'">
                   {{ yearlyTrueNet >= 0 ? '' : '-' }}{{ money(Math.abs(yearlyTrueNet)) }}
                 </span>
@@ -76,7 +76,7 @@
       <!-- 2. Action Buttons -->
       <div class="actions-group">
         <ion-button expand="block" fill="outline" color="dark" class="btn-rect" @click="viewHistory">
-          Historiques
+          {{ translate('profits.historyBtn') }}
         </ion-button>
       </div>
 
@@ -114,7 +114,7 @@
 
             <!-- Center Text -->
             <text x="50" y="50" class="donut-center-text" text-anchor="middle" dominant-baseline="middle">
-              Bénéfices mensuels
+              {{ translate('profits.monthlyProfits') }}
             </text>
           </svg>
         </div>
@@ -125,7 +125,7 @@
             <span class="pill-dot" :style="{ backgroundColor: item.color }"></span>
             <span class="pill-name">{{ item.month }}</span>
           </div>
-          <span class="pill-name-main">Mois</span>
+          <span class="pill-name-main">{{ translate('profits.monthsLabel') }}</span>
         </div>
       </div>
 
@@ -157,10 +157,10 @@
             <!-- Legend for Curve -->
             <g transform="translate(32, 162)">
               <rect width="6" height="6" fill="#6c5ce7" />
-              <text x="10" y="5.5" class="curve-legend-text">Courbe d'évolution des bénéfices en {{ currentYear }}</text>
+              <text x="10" y="5.5" class="curve-legend-text">{{ translate('profits.evolutionCurvePrefix') }} {{ currentYear }}</text>
             </g>
             
-            <text x="190" y="125" text-anchor="end" class="curve-sub-title">Bénéfices</text>
+            <text x="190" y="125" text-anchor="end" class="curve-sub-title">{{ translate('profits.profitsLabel') }}</text>
           </svg>
         </div>
       </div>
@@ -168,10 +168,10 @@
       <!-- 4. Toggle Pills -->
       <div class="view-toggle-pills">
         <ion-button :color="currentView === 'donut' ? 'success' : 'light'" class="pill-btn-ion" @click="currentView = 'donut'">
-          Diagramme Circulaire
+          {{ translate('profits.donutChartBtn') }}
         </ion-button>
         <ion-button :color="currentView === 'curve' ? 'success' : 'light'" class="pill-btn-ion" @click="currentView = 'curve'">
-          Courbe évolution
+          {{ translate('profits.evolutionCurveBtn') }}
         </ion-button>
       </div>
 
@@ -196,6 +196,7 @@ import { salesService } from '../../services/api/sales';
 import { expensesService } from '../../services/api/expenses';
 import { suppliesService } from '../../services/api/supplies';
 import { shopsService } from '../../services/api/shops';
+import { translate } from '../../i18n';
 
 const MONTH_NAMES = [
   'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -251,10 +252,10 @@ export default {
     },
     weeklyTrueNet() {
       // Pour être sûr du signe affiché dans le Net
-      return this.weeklyProfitSales - this.weeklyExpenses;
+      return (Number(this.weeklyProfitSales) || 0) - (Number(this.weeklyExpenses) || 0);
     },
     yearlyTrueNet() {
-      return this.yearlyProfitSales - this.yearlyExpenses;
+      return (Number(this.yearlyProfitSales) || 0) - (Number(this.yearlyExpenses) || 0);
     },
     sortedProfitsData() {
       return [...this.profitsData].sort((a,b) => b.value - a.value);
@@ -267,8 +268,8 @@ export default {
       
       // On compare la Marge avec ce qui est consommé par les Dépenses
       const parts = [
-        { label: 'Marge Consommée (Dépenses)', value: expenses, color: '#F44336' },
-        { label: 'Marge Restante (Bénéfice Net)', value: Math.max(0, this.yearlyTotal), color: '#4CAF50' }
+        { label: this.translate('profits.consumedMargin'), value: expenses, color: '#F44336' },
+        { label: this.translate('profits.remainingMargin'), value: Math.max(0, this.yearlyTotal), color: '#4CAF50' }
       ];
 
       let cumulativePercent = 0;
@@ -364,6 +365,7 @@ export default {
     this.fetchDashboardData();
   },
   methods: {
+    translate,
     formatSmallMoney(val) {
       if (val === 0) return '0';
       return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
@@ -402,14 +404,14 @@ export default {
         const wD = weekRes.data || {};
         const yD = yearRes.data || {};
 
-        this.weeklyProfitSales = wD.b_sales || 0;
-        this.weeklyExpenses = wD.total_general_expenses || 0;
-        this.weeklyTotal = wD.total_profit || 0;
+        this.weeklyProfitSales = Number(wD.b_sales) || 0;
+        this.weeklyExpenses = Number(wD.total_general_expenses) || 0;
+        this.weeklyTotal = Number(wD.total_profit) || 0;
 
-        this.yearlySales = yD.sales?.total_amount || 0;
-        this.yearlyProfitSales = yD.b_sales || 0;
-        this.yearlyExpenses = yD.total_general_expenses || 0;
-        this.yearlyTotal = yD.total_profit || 0;
+        this.yearlySales = Number(yD.sales?.total_amount) || 0;
+        this.yearlyProfitSales = Number(yD.b_sales) || 0;
+        this.yearlyExpenses = Number(yD.total_general_expenses) || 0;
+        this.yearlyTotal = Number(yD.total_profit) || 0;
 
         // 2. Fetch all sales/expenses for the yearly evolution curve
         const [ySalesRes, yExpRes] = await Promise.all([
@@ -438,8 +440,9 @@ export default {
           const eT = allExp.filter(e => { const ed = new Date(e.expense_date); return ed.getMonth() === m && ed.getFullYear() === y; })
                       .reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
 
+          const months = this.translate('months');
           evolution.push({
-            label: MONTH_NAMES[m],
+            label: Array.isArray(months) ? months[m] : MONTH_NAMES[m],
             value: mProfitSales - eT
           });
         }
@@ -447,7 +450,7 @@ export default {
         
         // Données du graphique Donut
         this.profitsData = [
-          { month: 'Dépenses', value: this.yearlyExpenses, color: '#F44336' },
+          { month: this.translate('profits.expensesLabel'), value: this.yearlyExpenses, color: '#F44336' },
           { month: 'Bénéfice Net', value: Math.max(0, this.yearlyTotal), color: '#4CAF50' }
         ];
       } catch (err) {
@@ -458,7 +461,7 @@ export default {
     },
     money(val) {
       if (!val) return "0";
-      return parseFloat(val).toLocaleString('fr-FR');
+      return this.number(val);
     },
     getShopFromLocalStorage() {
       try {

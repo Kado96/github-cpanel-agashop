@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Articles Critiques</span>
+            <span>{{ translate('stock.criticalDashboardTitle') }}</span>
           </div>
         </ion-title>
       </ion-toolbar>
@@ -25,22 +25,22 @@
       <!-- 1. Alerte Header Card -->
       <div class="summary-box alert-box">
         <h2 class="summary-title" :class="ruptureCount > 0 ? 'red-text' : 'orange-text'">
-           {{ ruptureCount > 0 ? 'Alerte Rupture !' : 'Niveau de Stock Bas' }}
+           {{ ruptureCount > 0 ? translate('stock.outOfStockAlert') : translate('stock.lowStockLevel') }}
         </h2>
         <div class="summary-row">
-          <span class="summary-label">En Rupture (0) :</span>
-          <span class="summary-value red-text">{{ ruptureCount }} articles</span>
+          <span class="summary-label">{{ translate('stock.outOfStockCountLabel') }}</span>
+          <span class="summary-value red-text">{{ ruptureCount }} {{ translate('stock.articlesUnit') }}</span>
         </div>
         <div class="summary-row">
-          <span class="summary-label">Critiques (≤ 5) :</span>
-          <span class="summary-value orange-text">{{ criticalCount }} articles</span>
+          <span class="summary-label">{{ translate('stock.criticalCountLabel') }}</span>
+          <span class="summary-value orange-text">{{ criticalCount }} {{ translate('stock.articlesUnit') }}</span>
         </div>
       </div>
 
       <!-- 2. Action Buttons -->
       <div class="actions-group">
         <ion-button expand="block" fill="outline" color="dark" class="btn-rect" @click="viewHistory">
-          Gérer les réapprovisionnements
+          {{ translate('stock.manageRestocking') }}
         </ion-button>
       </div>
 
@@ -75,7 +75,7 @@
             </g>
 
             <text x="50" y="50" class="donut-center-text" text-anchor="middle" dominant-baseline="middle">
-              État du Stock
+              {{ translate('stock.stockStatus') }}
             </text>
           </svg>
         </div>
@@ -107,6 +107,7 @@ import {
 } from '@ionic/vue';
 import { arrowBackOutline } from 'ionicons/icons';
 import { productsService } from '../../services/api/products';
+import { translate } from '../../i18n';
 
 /**
  * Composant CriticalArticlesDashboard
@@ -127,6 +128,7 @@ export default {
   },
   data() {
     return {
+      translate,
       arrowBackOutline,
       ruptureCount: 0,
       criticalCount: 0,
@@ -143,9 +145,9 @@ export default {
     },
     statusStats() {
       return [
-        { name: 'Rupture', value: this.ruptureCount, color: '#D32F2F' },
-        { name: 'Critique', value: this.criticalCount, color: '#F28E2B' },
-        { name: 'Correct', value: this.okCount, color: '#109618' }
+        { name: this.translate('stock.statusOutOfStock'), value: this.ruptureCount, color: '#D32F2F' },
+        { name: this.translate('stock.statusCritical'), value: this.criticalCount, color: '#F28E2B' },
+        { name: this.translate('stock.statusOk'), value: this.okCount, color: '#109618' }
       ].filter(s => s.value > 0);
     },
     chartSegments() {

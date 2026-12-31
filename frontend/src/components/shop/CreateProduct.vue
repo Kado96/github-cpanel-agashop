@@ -120,7 +120,7 @@
 
                   <!-- Prix d'achat total -->
                   <div class="ion-margin-vertical">
-                    <ion-label for="product-total-buy-price" position="stacked" class="custom-label">Prix d'achat total (BIF)</ion-label>
+                    <ion-label for="product-total-buy-price" position="stacked" class="custom-label">Prix d'achat total (FBU)</ion-label>
                     <ion-item class="custom-item">
                       <ion-input 
                         id="product-total-buy-price"
@@ -139,7 +139,7 @@
 
                   <!-- Prix de vente unitaire -->
                   <div class="ion-margin-vertical">
-                    <ion-label for="product-sale-price" position="stacked" class="custom-label">Prix de vente unitaire (BIF)</ion-label>
+                    <ion-label for="product-sale-price" position="stacked" class="custom-label">Prix de vente unitaire (FBU)</ion-label>
                     <ion-item class="custom-item">
                       <ion-input 
                         id="product-sale-price"

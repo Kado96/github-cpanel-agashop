@@ -12,7 +12,7 @@
               <ion-icon slot="icon-only" :icon="arrowBackOutline"></ion-icon>
             </ion-button>
           </ion-buttons>
-          <ion-title color="light">Contrôler : {{ productProp?.name }} {{ money(productProp?.sale_price) }} BIF</ion-title>
+          <ion-title color="light">{{ translate('controls.controlProduct') }} : {{ productProp?.name }} {{ money(productProp?.sale_price) }}</ion-title>
           <ion-buttons slot="end">
             <ion-button id="control-product-close-btn" name="close-button" color="light" @click="performClose">
               <ion-icon :icon="close"></ion-icon>
@@ -29,38 +29,38 @@
                 <ion-item-group class="ion-margin-horizontal ion-margin-bottom">
                     <form >                    
                     <div class="ion-margin-vertical">
-                        <ion-label>Quantité restante : </ion-label>
+                        <ion-label>{{ translate('controls.remainingQuantity') }} : </ion-label>
                         <ion-item>
                             <ion-input 
                                 id="control-quantity-rest"
                                 name="quantity"
-                                aria-label="Quantité restante"
+                                :aria-label="translate('controls.remainingQuantity')"
                                 v-model="product.quantity"
-                                placeholder="Quantité restante" 
+                                :placeholder="translate('controls.remainingQuantity')" 
                                 @keydown="initErros"
                                 type="number">
                             </ion-input>
                         </ion-item>
                         <ion-text v-if="errors.quantity.empty" class="error" color="danger">
-                            * Quantité négative non permise
+                            * {{ translate('controls.negativeQuantity') }}
                         </ion-text>
                         <ion-text v-if="errors.quantity.custom" class="error" color="danger">
-                            * La quantité restante ne doit pas dépasser {{ productProp?.quantity }}
+                            * {{ translate('controls.quantityTooHigh') }} {{ productProp?.quantity }}
                         </ion-text>
                         <div class="ion-margin-top">
-                            <ion-text>Quantité disponible : {{ productProp.quantity }}</ion-text>
+                            <ion-text>{{ translate('controls.availableQuantity') }} : {{ number(productProp.quantity, { maximumFractionDigits: 0 }) }}</ion-text>
                         </div>
                         <div>
-                            <ion-text>Quantité restante : {{ product.quantity }}</ion-text>
+                            <ion-text>{{ translate('controls.remainingQuantity') }} : {{ number(product.quantity, { maximumFractionDigits: 0 }) }}</ion-text>
                         </div>
                         <div>
-                            <ion-text>Quantité écoulée : {{ qtSold }}</ion-text>
+                            <ion-text>{{ translate('controls.soldQuantity') }} : {{ number(qtSold, { maximumFractionDigits: 0 }) }}</ion-text>
                         </div>
                         <div>
-                            <ion-text>Prix total : {{ money(prixTotal) }} BIF</ion-text>
+                            <ion-text>{{ translate('controls.totalPrice') }} : {{ money(prixTotal) }}</ion-text>
                         </div>
                         <div class="ion-margin-bottom">
-                            <ion-text color="primary">Bénéfice : {{ money(benefice) }} BIF</ion-text>
+                            <ion-text color="primary">{{ translate('controls.profit') }} : {{ money(benefice) }}</ion-text>
                         </div>
                     </div>
                     <ion-button
@@ -70,7 +70,7 @@
                         @click="perfromControlProduct"
                     >
                         <ion-spinner v-if="loading" slot="start"></ion-spinner>
-                        <ion-text color="light" >Valider</ion-text>
+                        <ion-text color="light" >{{ translate('controls.validate') }}</ion-text>
                     </ion-button>
                     </form>
                 </ion-item-group>
@@ -115,6 +115,7 @@
     arrowBackOutline
   } from 'ionicons/icons'
   import { productsService } from '../../services/api'
+  import { formatNumber, translate } from '../../i18n'
   
   /**
  * Composant ControlProduct
@@ -146,6 +147,10 @@ export default {
         IonFooter,
         IonRow,
         IonSpinner
+    },
+    methods: {
+        translate,
+        number: formatNumber,
     },
     props:["productProp"],
     data() {
@@ -210,7 +215,7 @@ export default {
             this.initErros();
             const q = Number(this.product.quantity);
             if (this.product.quantity === '' || this.product.quantity == null || isNaN(q)) {
-                this.showTostMsg("Saisissez la quantité restante", "warning", 3000);
+                this.showTostMsg(translate('controls.requiredRemaining'), "warning", 3000);
                 return false;
             }
             if (q < 0) {
@@ -223,7 +228,7 @@ export default {
                 return false;
             }
             if (!this.productId) {
-                this.showTostMsg("Produit non disponible", "danger", 5000);
+                this.showTostMsg(translate('controls.productUnavailable'), "danger", 5000);
                 return false;
             }
             return true;
@@ -232,7 +237,7 @@ export default {
             if (!this.validateInputs()) return;
             const quantity = parseFloat(this.product.quantity);
             if (isNaN(quantity)) {
-                this.showTostMsg("Quantité invalide", "warning", 3000);
+                this.showTostMsg(translate('controls.invalidQuantity'), "warning", 3000);
                 return;
             }
             this.loading = true;
@@ -241,7 +246,7 @@ export default {
                     this.loading = false;
                     this.productProp.quantity = quantity;
                     this.productProp.controlled = true;
-                    this.showTostMsg("Opération réussie", "success", 5000);
+                    this.showTostMsg(translate('controls.success'), "success", 5000);
                     modalController.dismiss(this.productProp, "confirm");
                 })
                 .catch((err) => {
@@ -253,7 +258,7 @@ export default {
                             || data.detail
                             || (Array.isArray(data.quantity) ? data.quantity[0] : data.quantity)
                             || data.message
-                            || "Erreur lors du contrôle";
+                            || translate('controls.controlError');
                         this.showTostMsg(String(msg), "danger", 5000);
                         return;
                     }

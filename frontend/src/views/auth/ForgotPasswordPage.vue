@@ -7,7 +7,7 @@
     <AuthLayout>
         <div class="wrapper">
              <div class="header-title">
-                <p>Mot de passe oublié</p>
+                <p>{{ t('forgotPassword.title') }}</p>
             </div>
             <div class="login-container">
               <div class="login-form">
@@ -20,7 +20,7 @@
                         type="email" 
                         v-model="email" 
                         autofocus='True' 
-                        placeholder="Votre adresse e-mail"
+                        :placeholder="t('forgotPassword.emailPlaceholder')"
                         autocomplete="email"
                       >
                   </div>
@@ -39,7 +39,7 @@
               </div>
               
               <div class="info-message">
-                <p>Un nouveau mot de passe sera envoyé à votre adresse e-mail.</p>
+                <p>{{ t('forgotPassword.infoMessage') }}</p>
               </div>
 
               <div class="footer-actions">
@@ -48,7 +48,7 @@
                     color="primary"
                     router-link="/login"
                     class="main-nav-btn"
-                  >SE CONNECTER
+                  >{{ t('forgotPassword.loginButton') }}
                   </ion-button>
               </div>
             </div>
@@ -66,6 +66,7 @@ import {
   mail
 } from 'ionicons/icons'
 import { authService } from '../../services/api'
+import { translate } from '../../i18n'
 
 /**
  * Composant ForgotPasswordPage
@@ -87,13 +88,16 @@ export default {
     IonIcon,
   },
   methods:{
+      t(key){
+        return translate(key)
+      },
       performResetPassword(){
         if(this.email.trim()==""){
-          this.showTostMsg("Veuillez remplir votre adresse e-mail","danger",5000)
+          this.showTostMsg(this.t('forgotPassword.requiredEmail'),"danger",5000)
           return       
         }
         if(!this.email.trim().includes("@")){
-          this.showTostMsg("Veuillez remplir un email valide !","danger",5000)
+          this.showTostMsg(this.t('forgotPassword.invalidEmail'),"danger",5000)
           return      
         }
         else{
@@ -101,7 +105,7 @@ export default {
           authService.resetPassword(this.email.trim())
           .then((res)=>{
           this.spinner=false
-          const statusMsg = res.data?.status || "Un nouveau mot de passe a été envoyé à votre adresse e-mail."
+          const statusMsg = res.data?.status || this.t('forgotPassword.defaultStatus')
           const emailSent = res.data?.email_sent
 
           // Si l'API indique explicitement que l'e-mail n'a pas pu être envoyé,
@@ -109,7 +113,7 @@ export default {
           if (emailSent === false) {
             this.showTostMsg(
               statusMsg ||
-              "Le mot de passe a été réinitialisé, mais l'envoi de l'e-mail a échoué. Contactez l'administrateur pour récupérer le nouveau mot de passe.",
+              this.t('forgotPassword.emailFailed'),
               "warning",
               10000
             )
@@ -127,14 +131,14 @@ export default {
               if (status === 403) {
                 // Email incorrect ou compte non trouvé
                 this.showTostMsg(
-                  "Email incorrect ou aucun compte trouvé avec cet email (utilisateur, agent ou administrateur). Vérifiez votre adresse email ou contactez l'administrateur.",
+                  this.t('forgotPassword.notFound'),
                   'danger',
                   7000
                 )
               } else if (status === 503 || status === 500) {
                 // Problème d'envoi d'email (SMTP non configuré en local souvent)
                 const errorMsg = data.status || data.detail || data.message || ''
-                let userMessage = "Impossible d'envoyer l'email de réinitialisation pour le moment."
+                let userMessage = this.t('forgotPassword.sendError')
                 
                 if (errorMsg.toLowerCase().includes('smtp') || 
                     errorMsg.toLowerCase().includes('email') ||
@@ -163,7 +167,7 @@ export default {
             } else {
               // Erreur réseau
               this.showTostMsg(
-                "Impossible de se connecter au serveur. Vérifiez votre connexion et réessayez.",
+                this.t('forgotPassword.networkError'),
                 'danger',
                 5000
               )

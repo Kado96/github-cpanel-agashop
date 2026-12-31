@@ -201,18 +201,27 @@ SIMPLE_JWT = {
 
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 
-EMAIL_HOST = os.getenv("EMAIL_HOST", "mail.agashop.bi")
-EMAIL_PORT = int(os.getenv("EMAIL_PORT", 465))
+EMAIL_HOST = config('EMAIL_HOST', default='')
+EMAIL_PORT = config('EMAIL_PORT', default=465, cast=int)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_SSL = config('EMAIL_USE_SSL', default=True, cast=bool)
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=False, cast=bool)
+DEFAULT_FROM_EMAIL = config(
+    'DEFAULT_FROM_EMAIL',
+    default=f'Agashop <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'Agashop <no-reply@localhost>',
+)
+EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=20, cast=int)
 
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "agashop@agashop.bi")
-EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
+# Fournisseur SMS HTTP générique : {"to": "...", "message": "...", "sender": "..."}
+SMS_PROVIDER_URL = config('SMS_PROVIDER_URL', default='')
+SMS_API_TOKEN = config('SMS_API_TOKEN', default='')
+SMS_SENDER = config('SMS_SENDER', default='Agashop')
+SMS_TIMEOUT = config('SMS_TIMEOUT', default=20, cast=int)
 
-EMAIL_USE_SSL = True
-EMAIL_USE_TLS = False
-
-DEFAULT_FROM_EMAIL = f"Agashop <{EMAIL_HOST_USER}>"
-
-EMAIL_TIMEOUT = 20
+# Tant que le fournisseur de paiement n'est pas validé, aucune activation
+# automatique ne doit être acceptée par un callback externe.
+SUBSCRIPTION_PAYMENT_ENABLED = config('SUBSCRIPTION_PAYMENT_ENABLED', default=False, cast=bool)
     
 # ==========================
 # STORAGE SDK CONFIGURATION (SUPABASE S3 / GOOGLE DRIVE / LOCAL)
