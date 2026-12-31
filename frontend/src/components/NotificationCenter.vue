@@ -166,7 +166,7 @@ const preferences = ref({
 })
 const preferenceChannels = [
   { key: 'notification_internal_enabled', labelKey: 'notifications.app' },
-  { key: 'notification_email_enabled', labelKey: 'notifications.email', disabled: true },
+  { key: 'notification_email_enabled', labelKey: 'notifications.email' },
   { key: 'notification_sms_enabled', labelKey: 'notifications.sms', disabled: true }
 ]
 const router = useRouter()
