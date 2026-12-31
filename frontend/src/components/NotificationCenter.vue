@@ -1,5 +1,5 @@
 <template>
-  <div class="notification-center-root relative inline-block text-left" :class="{ 'notification-center-embedded': props.embedded }">
+  <div class="notification-center-root relative inline-block text-left" :class="[{ 'notification-center-embedded': props.embedded }, bellThemeClass]">
     <!-- Bouton Cloche de Notification -->
     <button
       @click="toggleDropdown"
@@ -129,6 +129,14 @@ const router = useRouter()
 const store = useStore()
 let refreshTimer = null
 
+const bellThemeClass = computed(() => {
+  const routeName = router.currentRoute.value?.name || ''
+  if (['shop', 'home', 'admin-home', 'agent-home'].includes(routeName)) {
+    return 'bell-theme-contrast-dark'
+  }
+  return 'bell-theme-contrast-orange'
+})
+
 const unreadCount = computed(() => {
   return notifications.value.filter(n => !n.is_read).length
 })
@@ -253,14 +261,14 @@ onBeforeUnmount(() => {
 <style scoped>
 .notification-center-root {
   position: fixed;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
-  right: 16px;
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  right: 12px;
   z-index: 10010;
 }
 
 .notification-center-root > button {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -268,24 +276,40 @@ onBeforeUnmount(() => {
   border-radius: 9999px;
   border: 2px solid #ea580c;
   color: #ea580c;
-  background: #ffffff;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
   cursor: pointer;
 }
 
+.notification-center-root.bell-theme-contrast-dark > button {
+  border-color: #0f172a;
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.notification-center-root.bell-theme-contrast-dark > button:hover {
+  background: #e2e8f0;
+}
+
+.notification-center-root.bell-theme-contrast-orange > button {
+  border-color: #ea580c;
+  color: #ffffff;
+  background: #ea580c;
+}
+
+.notification-center-root.bell-theme-contrast-orange > button:hover {
+  background: #c2410c;
+}
+
 .notification-center-root > button svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   display: block;
 }
 
-.notification-center-root > button:hover {
-  background: #fff7ed;
-}
-
 .notification-center-root > div {
-  bottom: 58px;
-  top: auto;
+  top: 48px;
   right: 0;
 }
 
