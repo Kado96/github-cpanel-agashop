@@ -148,10 +148,6 @@ export default {
         IonRow,
         IonSpinner
     },
-    methods: {
-        translate,
-        number: formatNumber,
-    },
     props:["productProp"],
     data() {
       return {
@@ -202,6 +198,8 @@ export default {
             this.product.quantity=this.productProp.quantity
     },
     methods: {
+        translate,
+        number: formatNumber,
         initErros(){
             this.errors.name.empty = false;
             this.errors.quantity.empty = false;
