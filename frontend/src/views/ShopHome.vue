@@ -340,7 +340,7 @@ export default {
         const report = response.data || {}
         const alert = await alertController.create({
           header: `Rapport de période — ${report.shop_name}`,
-          message: `Période : ${report.period?.start} → ${report.period?.end}\nCA : ${this.money(report.sales?.amount)}\nBénéfice estimé : ${this.money(report.profit)}\nDépenses : ${this.money(report.expenses)}\nAchats : ${this.money(report.purchase?.amount)}\nStock actuel : ${this.money(report.stock)}`,
+          message: `Période : ${report.period?.start} → ${report.period?.end}\nCA : ${this.money(report.sales?.amount)}\nBénéfice estimé : ${this.money(report.profit)}\nDépenses : ${this.money(report.expenses)}\nAchats : ${this.money(report.purchase?.amount)}\nStock actuel : ${this.number(report.stock, { maximumFractionDigits: 0 })}`,
           buttons: ['Fermer']
         })
         await alert.present()
