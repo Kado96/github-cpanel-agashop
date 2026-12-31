@@ -183,6 +183,14 @@ export default {
       ,reportEnd: new Date().toISOString().slice(0, 10)
     }
   },
+  watch: {
+    reportStart() {
+      this.syncPeriodKpis()
+    },
+    reportEnd() {
+      this.syncPeriodKpis()
+    },
+  },
   computed: {
     visibleMenus() {
       const user = this.active_user;
@@ -330,6 +338,24 @@ export default {
       this.dailyReport = null
       await this.openDailyReport()
     },
+    async syncPeriodKpis() {
+      if (!this.shop?.id || !this.reportStart || !this.reportEnd || this.reportStart > this.reportEnd) return
+      try {
+        const response = await shopsService.getPeriodReport(this.shop.id, this.reportStart, this.reportEnd)
+        const report = response.data || {}
+        this.shopStats = {
+          ...this.shopStats,
+          sales: {
+            ...(this.shopStats.sales || {}),
+            total_amount: report.sales?.amount ?? 0,
+          },
+          total_profit: report.profit ?? 0,
+          stock_volume: report.stock ?? this.shopStats.stock_volume ?? 0,
+        }
+      } catch (error) {
+        console.warn('[ShopHome] Sync KPI période indisponible:', error)
+      }
+    },
     async openPeriodReport() {
       if (!this.reportStart || !this.reportEnd || this.reportStart > this.reportEnd) {
         this.showTostMsg('La période sélectionnée est invalide.', 'warning', 2500)
@@ -338,6 +364,15 @@ export default {
       try {
         const response = await shopsService.getPeriodReport(this.shop.id, this.reportStart, this.reportEnd)
         const report = response.data || {}
+        this.shopStats = {
+          ...this.shopStats,
+          sales: {
+            ...(this.shopStats.sales || {}),
+            total_amount: report.sales?.amount ?? 0,
+          },
+          total_profit: report.profit ?? 0,
+          stock_volume: report.stock ?? this.shopStats.stock_volume ?? 0,
+        }
         const alert = await alertController.create({
           header: `Rapport de période — ${report.shop_name}`,
           message: `Période : ${report.period?.start} → ${report.period?.end}\nCA : ${this.money(report.sales?.amount)}\nBénéfice estimé : ${this.money(report.profit)}\nDépenses : ${this.money(report.expenses)}\nAchats : ${this.money(report.purchase?.amount)}\nStock actuel : ${this.number(report.stock, { maximumFractionDigits: 0 })}`,
