@@ -326,11 +326,7 @@ export default {
       if (!this.shopId) return;
       this.loading = true;
       try {
-        const cleanStart = this.startDate ? String(this.startDate).split('T')[0] : '';
-        const cleanEnd = this.endDate ? String(this.endDate).split('T')[0] : '';
         const res = await productsService.getProducts(this.shopId, {
-          created_at__gte: cleanStart,
-          created_at__lte: cleanEnd,
           no_pagination: 'true'
         });
         this.products = res.data.results || res.data || [];
@@ -357,7 +353,7 @@ export default {
 
        const data = this.filteredProducts.map(p => ({
          'Article': p.product?.name,
-         'Statut': p.quantity <= 0 ? 'RUPTURE' : 'CRITIQUE',
+         'Statut': p.quantity <= 0 ? 'RUPTURE' : (p.quantity <= 5 ? 'CRITIQUE' : 'BON STOCK'),
          'Stock Actuel': p.quantity,
          'Prix de Vente (FBU)': parseFloat(p.sale_price)
        }));
