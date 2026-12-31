@@ -193,10 +193,6 @@ export default {
         IonCol,
         IonDatetime
     },
-    methods: {
-        translate,
-        number: formatNumber,
-    },
     computed: {
         dateLocale() {
             return locale.value === 'en' ? 'en-US' : locale.value === 'rn' ? 'rn-BI' : 'fr-FR';
@@ -286,6 +282,8 @@ export default {
         }
     },
     methods: {
+        translate,
+        number: formatNumber,
         syncBuyPrice() {
             const q = Number(this.product.quantity);
             const t = Number(this.product.total_buy_price);
