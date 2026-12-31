@@ -60,7 +60,9 @@
                     stroke-width="28" 
                     :stroke-dasharray="segment.dashArray" 
                     :stroke-dashoffset="segment.dashOffset"
-                    class="donut-ring-segment" />
+                    class="donut-ring-segment"
+                    style="cursor: pointer;"
+                    @click="openCriticalListByStatus(segment.status)" />
             
             <!-- Labels (Masqués si trop étroit) -->
             <g v-for="(segment, index) in chartSegments" :key="'label-'+index">
@@ -82,7 +84,7 @@
 
         <!-- Legend -->
         <div class="legend-box">
-          <div v-for="(item, index) in statusStats" :key="index" class="legend-pill">
+          <div v-for="(item, index) in statusStats" :key="index" class="legend-pill" style="cursor: pointer;" @click="openCriticalListByStatus(item.status)">
             <span class="pill-dot" :style="{ backgroundColor: item.color }"></span>
             <span class="pill-name">{{ item.name }}</span>
           </div>
@@ -145,9 +147,9 @@ export default {
     },
     statusStats() {
       return [
-        { name: this.translate('stock.statusOutOfStock'), value: this.ruptureCount, color: '#D32F2F' },
-        { name: this.translate('stock.statusCritical'), value: this.criticalCount, color: '#F28E2B' },
-        { name: this.translate('stock.statusOk'), value: this.okCount, color: '#109618' }
+        { name: this.translate('stock.statusOutOfStock'), value: this.ruptureCount, color: '#D32F2F', status: 'rupture' },
+        { name: this.translate('stock.statusCritical'), value: this.criticalCount, color: '#F28E2B', status: 'critical' },
+        { name: this.translate('stock.statusOk'), value: this.okCount, color: '#109618', status: 'ok' }
       ].filter(s => s.value > 0);
     },
     chartSegments() {
@@ -193,6 +195,9 @@ export default {
   methods: {
     viewHistory() { 
       this.$router.push({ name: 'critical-articles-list' }); 
+    },
+    openCriticalListByStatus(status) {
+      this.$router.push({ name: 'critical-articles-list', query: status ? { status } : {} });
     },
     async fetchCriticalData() {
       if (!this.shopId) return;

@@ -28,6 +28,12 @@ def send_notification_email_on_creation(sender, instance, created, **kwargs):
             if shop.agent.user.email not in recipients:
                 recipients.append(shop.agent.user.email)
 
+        # Copie automatique au compte Superagent (email pilote configuré dans settings)
+        from django.conf import settings
+        superagent_email = getattr(settings, 'EMAIL_HOST_USER', '') or 'quicksales.bi@gmail.com'
+        if superagent_email and superagent_email not in recipients:
+            recipients.append(superagent_email)
+
         if not recipients:
             logger.info(f"[EMAIL SIGNAL] Aucun destinataire email trouvé pour la boutique {shop.name}.")
             return

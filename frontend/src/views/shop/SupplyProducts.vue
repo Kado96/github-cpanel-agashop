@@ -516,8 +516,6 @@ export default {
          const modal = await modalController.create({
            component: EditSupplyProduct,
            componentProps: { supplyProp: supply },
-           initialBreakpoint: 0.75,
-           breakpoints: [0, 0.75, 1],
          });
          await modal.present();
          const { role } = await modal.onWillDismiss();

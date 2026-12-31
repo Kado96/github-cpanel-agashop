@@ -184,10 +184,6 @@ export default {
     IonLabel,
     IonDatetime
   },
-  methods: {
-    translate,
-    number: formatNumber,
-  },
   computed: {
     dateLocale() {
       return locale.value === 'en' ? 'en-US' : locale.value === 'rn' ? 'rn-BI' : 'fr-FR';
@@ -297,6 +293,8 @@ export default {
     }
   },
   methods: {
+    translate,
+    number: formatNumber,
     datetime(val) {
       if (!val) return '—';
       try {

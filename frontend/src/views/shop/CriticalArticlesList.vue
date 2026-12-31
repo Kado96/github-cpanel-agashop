@@ -82,14 +82,34 @@
         </div>
       </div>
 
-      <div class="revenue-summary alert-summary">
-        {{ translate('stock.articlesInDifficulty') }} <span class="amount red-text">{{ filteredProducts.length }}</span> 
+      <div class="status-filter-pills" style="display:flex;gap:6px;padding:0 12px 10px;flex-wrap:wrap;justify-content:center;">
+        <button
+          v-for="opt in statusFilterOptions"
+          :key="opt.value"
+          @click="setStatusFilter(opt.value)"
+          :style="{
+            border: '1.5px solid ' + opt.color,
+            background: activeStatus === opt.value ? opt.color : '#ffffff',
+            color: activeStatus === opt.value ? '#ffffff' : opt.color,
+            borderRadius: '9999px',
+            padding: '5px 12px',
+            fontSize: '12px',
+            fontWeight: '700',
+            cursor: 'pointer'
+          }"
+        >
+          {{ opt.label }} ({{ opt.count }})
+        </button>
+      </div>
+
+      <div class="revenue-summary alert-summary" :style="{ borderTop: '6px solid ' + activeTheme.color }">
+        {{ activeTheme.title }} <span class="amount" :style="{ color: activeTheme.color }">{{ filteredProducts.length }}</span> 
         <br/>
-        <span class="sub-alert">{{ translate('stock.stockUnder5') }}</span>
+        <span class="sub-alert">{{ activeTheme.subtitle }}</span>
       </div>
 
       <!-- 2. Table Header -->
-      <div class="table-header">
+      <div class="table-header" :style="{ background: activeTheme.color }">
         <div class="col article-col italic">{{ translate('stock.articleAlertCol') }}</div>
         <div class="col total-col italic text-right">{{ translate('stock.stockCol') }}</div>
       </div>
@@ -104,14 +124,14 @@
             <div class="art-info">
               <div class="art-name">{{ p.product?.name }}</div>
               <div class="art-cat">{{ getCategoryLabel(p) }}</div>
-              <div class="art-status" :class="p.quantity <= 0 ? 'red-text' : 'orange-text'">
-                {{ p.quantity <= 0 ? translate('stock.badgeOutOfStock') : translate('stock.badgeCriticalStock') }}
+              <div class="art-status" :style="{ color: p.quantity <= 0 ? '#D32F2F' : (p.quantity <= 5 ? '#F28E2B' : '#109618') }">
+                {{ p.quantity <= 0 ? translate('stock.badgeOutOfStock') : (p.quantity <= 5 ? translate('stock.badgeCriticalStock') : translate('stock.statusOk')) }}
               </div>
             </div>
           </div>
           <div class="col total-col">
             <div class="stock-action-box">
-              <div class="stock-qty-val" :class="p.quantity <= 0 ? 'red-text' : 'orange-text'">
+              <div class="stock-qty-val" :style="{ color: p.quantity <= 0 ? '#D32F2F' : (p.quantity <= 5 ? '#F28E2B' : '#109618') }">
                 {{ p.quantity }}
               </div>
             </div>
@@ -240,8 +260,57 @@ export default {
     shopId() {
       return this.$store.state.shop?.id || this.shop?.id;
     },
+    activeStatus() {
+      return this.$route.query?.status || 'alerts';
+    },
+    activeTheme() {
+      const s = this.activeStatus;
+      if (s === 'rupture') {
+        return {
+          color: '#D32F2F',
+          title: `${this.translate('stock.statusOutOfStock')} :`,
+          subtitle: 'Stock = 0',
+        };
+      }
+      if (s === 'critical') {
+        return {
+          color: '#F28E2B',
+          title: `${this.translate('stock.statusCritical')} :`,
+          subtitle: '1 ≤ Stock ≤ 5',
+        };
+      }
+      if (s === 'ok') {
+        return {
+          color: '#109618',
+          title: `${this.translate('stock.statusOk')} :`,
+          subtitle: 'Stock > 5',
+        };
+      }
+      return {
+        color: '#D32F2F',
+        title: this.translate('stock.articlesInDifficulty'),
+        subtitle: this.translate('stock.stockUnder5'),
+      };
+    },
+    statusFilterOptions() {
+      const rupture = this.products.filter(p => p.quantity <= 0).length;
+      const critical = this.products.filter(p => p.quantity > 0 && p.quantity <= 5).length;
+      const ok = this.products.filter(p => p.quantity > 5).length;
+      return [
+        { value: 'rupture', label: this.translate('stock.statusOutOfStock'), color: '#D32F2F', count: rupture },
+        { value: 'critical', label: this.translate('stock.statusCritical'), color: '#F28E2B', count: critical },
+        { value: 'ok', label: this.translate('stock.statusOk'), color: '#109618', count: ok },
+        { value: 'alerts', label: '≤ 5', color: '#475569', count: rupture + critical },
+      ];
+    },
     filteredProducts() {
-      let list = this.products.filter(p => p.quantity <= 5);
+      const status = this.activeStatus;
+      let list = this.products.filter(p => {
+        if (status === 'rupture') return p.quantity <= 0;
+        if (status === 'critical') return p.quantity > 0 && p.quantity <= 5;
+        if (status === 'ok') return p.quantity > 5;
+        return p.quantity <= 5;
+      });
       if (this.keyword) {
         const k = this.keyword.toLowerCase();
         list = list.filter(p => p.product?.name?.toLowerCase().includes(k));
@@ -290,6 +359,9 @@ export default {
   },
   methods: {
     translate,
+    setStatusFilter(status) {
+      this.$router.replace({ name: 'critical-articles-list', query: { ...this.$route.query, status } });
+    },
     onStartDateChange(ev) {
       const val = ev.detail.value;
       if (val) {
@@ -320,11 +392,7 @@ export default {
       if (!this.shopId) return;
       this.loading = true;
       try {
-        const cleanStart = this.startDate ? String(this.startDate).split('T')[0] : '';
-        const cleanEnd = this.endDate ? String(this.endDate).split('T')[0] : '';
         const res = await productsService.getProducts(this.shopId, {
-          created_at__gte: cleanStart,
-          created_at__lte: cleanEnd,
           no_pagination: 'true'
         });
         this.products = res.data.results || res.data || [];
@@ -351,7 +419,7 @@ export default {
 
        const data = this.filteredProducts.map(p => ({
          'Article': p.product?.name,
-         'Statut': p.quantity <= 0 ? 'RUPTURE' : 'CRITIQUE',
+         'Statut': p.quantity <= 0 ? 'RUPTURE' : (p.quantity <= 5 ? 'CRITIQUE' : 'BON STOCK'),
          'Stock Actuel': p.quantity,
          'Prix de Vente (FBU)': parseFloat(p.sale_price)
        }));

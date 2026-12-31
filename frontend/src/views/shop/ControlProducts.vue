@@ -114,6 +114,45 @@
        <ion-text color="medium">{{ translate('controls.noProductFound') }}</ion-text>
     </div>
 
+    <!-- Modal Tableau Historique des contrôles -->
+    <div v-if="showHistoryModal" class="history-backdrop" @click.self="showHistoryModal = false">
+      <div class="history-modal" role="dialog" aria-modal="true">
+        <div class="history-modal-header">
+          <h3>{{ translate('controls.controlHistoryTitle') }}</h3>
+          <div class="history-header-actions">
+            <button class="history-export-btn excel" @click="exportHistoryExcel" :disabled="!controlHistoryItems.length">Excel</button>
+            <button class="history-export-btn pdf" @click="exportHistoryPdf" :disabled="!controlHistoryItems.length">PDF</button>
+            <button class="history-close-btn" @click="showHistoryModal = false" aria-label="Fermer">✕</button>
+          </div>
+        </div>
+        <div class="history-table-wrap">
+          <table class="history-table" v-if="controlHistoryItems.length">
+            <thead>
+              <tr>
+                <th>{{ translate('controls.dateCol') }}</th>
+                <th>{{ translate('controls.productCol') }}</th>
+                <th>{{ translate('controls.actionCol') }}</th>
+                <th>{{ translate('controls.qtyCol') }}</th>
+                <th>{{ translate('controls.remainingCol') || 'Reste' }}</th>
+                <th>{{ translate('controls.priceCol') || 'Prix' }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(item, idx) in controlHistoryItems" :key="item.id || idx">
+                <td>{{ item.created_at ? new Date(item.created_at).toLocaleDateString('fr-FR') : '—' }}</td>
+                <td class="history-product-cell">{{ item.product_name || '—' }}</td>
+                <td>{{ item.action || '—' }}</td>
+                <td class="history-num">{{ item.quantity ?? 0 }}</td>
+                <td class="history-num">{{ item.remaining_quantity ?? '—' }}</td>
+                <td class="history-num">{{ item.total_price != null ? money(item.total_price) : (item.unity_price != null ? money(item.unity_price) : '—') }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-else class="history-empty">{{ translate('controls.noControlRecorded') || 'Aucun contrôle enregistré' }}</div>
+        </div>
+      </div>
+    </div>
+
  </ion-content>
 </ion-page>
  </template>
@@ -226,6 +265,8 @@ export default {
        categories: [],
        searchTerm: "",
        searchTimeout: null,
+       showHistoryModal: false,
+       controlHistoryItems: [],
      }
    },
 
@@ -326,20 +367,52 @@ export default {
            if (!this.shopId) return;
            try {
                const response = await shopsService.getControlHistory(this.shopId, 80);
-               const items = response.data?.items || [];
-               const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
-               const rows = items.length
-                   ? items.map(item => `<tr><td>${escapeHtml(item.product_name)}</td><td>${escapeHtml(item.action)}</td><td>${item.quantity ?? 0}</td><td>${new Date(item.created_at).toLocaleDateString('fr-FR')}</td></tr>`).join('')
-                   : '<tr><td colspan="4">Aucun contrôle enregistré</td></tr>';
-               const alert = await alertController.create({
-                   header: this.translate('controls.controlHistoryTitle'),
-                   message: `<div style="max-height:60vh;overflow:auto"><table style="width:100%;text-align:left"><thead><tr><th>${this.translate('controls.productCol')}</th><th>${this.translate('controls.actionCol')}</th><th>${this.translate('controls.qtyCol')}</th><th>${this.translate('controls.dateCol')}</th></tr></thead><tbody>${rows}</tbody></table></div>`,
-                   buttons: ['Fermer']
-               });
-               await alert.present();
+               this.controlHistoryItems = response.data?.items || [];
+               this.showHistoryModal = true;
            } catch (error) {
                this.showTostMsg('Impossible de charger l’historique des contrôles.', 'danger', 2500);
            }
+       },
+       exportHistoryExcel() {
+           if (!this.controlHistoryItems.length) return;
+           const headers = ['Date', 'Produit', 'Action', 'Quantité', 'Reste', 'Prix'];
+           const rows = this.controlHistoryItems.map(item => [
+               item.created_at ? new Date(item.created_at).toLocaleDateString('fr-FR') : '',
+               `"${String(item.product_name || '').replace(/"/g, '""')}"`,
+               `"${String(item.action || '').replace(/"/g, '""')}"`,
+               item.quantity ?? 0,
+               item.remaining_quantity ?? '',
+               item.total_price ?? item.unity_price ?? '',
+           ].join(';'));
+           const csv = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+           const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+           const url = URL.createObjectURL(blob);
+           const a = document.createElement('a');
+           a.href = url;
+           a.download = `historique-controles-${new Date().toISOString().slice(0, 10)}.csv`;
+           a.click();
+           URL.revokeObjectURL(url);
+       },
+       exportHistoryPdf() {
+           if (!this.controlHistoryItems.length) return;
+           const win = window.open('', '_blank');
+           if (!win) return;
+           const esc = (v) => String(v ?? '—').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+           const rows = this.controlHistoryItems.map(item => `
+             <tr>
+               <td>${item.created_at ? new Date(item.created_at).toLocaleDateString('fr-FR') : '—'}</td>
+               <td>${esc(item.product_name)}</td>
+               <td>${esc(item.action)}</td>
+               <td style="text-align:right">${esc(item.quantity ?? 0)}</td>
+               <td style="text-align:right">${esc(item.remaining_quantity ?? '—')}</td>
+               <td style="text-align:right">${esc(item.total_price != null ? this.money(item.total_price) : (item.unity_price != null ? this.money(item.unity_price) : '—'))}</td>
+             </tr>`).join('');
+           win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Historique des contrôles</title>
+             <style>body{font-family:Arial,sans-serif;padding:20px;color:#0f172a}h2{color:#ea580c}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #cbd5e1;padding:8px;font-size:12px}th{background:#f1f5f9;text-align:left}</style>
+             </head><body><h2>Historique des contrôles — ${esc(this.shop?.name || 'AgaShop')}</h2>
+             <table><thead><tr><th>Date</th><th>Produit</th><th>Action</th><th>Qté</th><th>Reste</th><th>Prix</th></tr></thead><tbody>${rows}</tbody></table>
+             <script>window.onload=function(){window.print();}<\/script></body></html>`);
+           win.document.close();
        },
        async confirmCancelControl(product) {
            const alert = await alertController.create({
@@ -593,6 +666,129 @@ ion-buttons {
 
 .card-action-badge.bottom-right ion-icon {
   font-size: 16px;
+}
+
+.history-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(4px);
+  z-index: 10030;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.history-modal {
+  width: min(96vw, 760px);
+  max-height: 85vh;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.history-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #0f172a;
+  color: #ffffff;
+  gap: 8px;
+}
+
+.history-modal-header h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.history-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-export-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.history-export-btn.excel {
+  background: #16a34a;
+}
+
+.history-export-btn.pdf {
+  background: #ea580c;
+}
+
+.history-export-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.history-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid #64748b;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.history-table-wrap {
+  overflow: auto;
+  flex: 1;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.history-table th,
+.history-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.history-table th {
+  position: sticky;
+  top: 0;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.history-product-cell {
+  white-space: normal;
+  min-width: 130px;
+  font-weight: 600;
+}
+
+.history-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-empty {
+  padding: 28px;
+  text-align: center;
+  color: #64748b;
 }
 
 </style>
