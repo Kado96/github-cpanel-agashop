@@ -7,7 +7,7 @@ import { alertController } from '@ionic/vue'
 // Pour utiliser l'API en ligne, utilisez: "https://api.agashop.bi/api"
 // Pour utiliser l'API en local, utilisez: "http://localhost:8000/api"
 const DEFAULT_LOCAL_API = "http://localhost:8000/api"
-const PRODUCTION_API_URL = "https://agashop-backend.onrender.com/api"
+const PRODUCTION_API_URL = "https://github-cpanel-agashop.onrender.com/api"
 const API_ONLINE_URL = import.meta.env.VITE_API_URL || PRODUCTION_API_URL
 
 function url() {
