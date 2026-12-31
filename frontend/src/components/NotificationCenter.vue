@@ -1,10 +1,17 @@
 <template>
-  <div class="notification-center-root relative inline-block text-left" :class="[{ 'notification-center-embedded': props.embedded }, bellThemeClass]">
-    <!-- Bouton Cloche de Notification -->
+  <div
+    class="notification-center-root relative inline-block text-left"
+    :class="[{ 'notification-center-embedded': props.embedded }, bellThemeClass]"
+    :style="bellPositionStyle"
+  >
+    <!-- Bouton Cloche de Notification (appui long pour déplacer) -->
     <button
-      @click="toggleDropdown"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerUp"
       :title="canUseNotifications ? translate('notifications.title') : translate('notifications.premiumRequired')"
-      class="relative p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white focus:outline-none"
+      class="notif-bell-btn"
       :aria-label="translate('notifications.title')"
     >
       <svg
@@ -97,6 +104,65 @@ import { accountsService } from '../services/api/accounts'
 import { translate } from '../i18n'
 
 const isOpen = ref(false)
+const bellPos = ref(null)
+const isDragging = ref(false)
+let dragStartX = 0
+let dragStartY = 0
+let dragOriginX = 0
+let dragOriginY = 0
+let dragMoved = false
+
+const bellPositionStyle = computed(() => {
+  if (!bellPos.value) return {}
+  return {
+    left: `${bellPos.value.x}px`,
+    top: `${bellPos.value.y}px`,
+    right: 'auto',
+    bottom: 'auto',
+  }
+})
+
+const onPointerDown = (e) => {
+  isDragging.value = true
+  dragMoved = false
+  dragStartX = e.clientX
+  dragStartY = e.clientY
+  const rect = e.currentTarget.getBoundingClientRect()
+  dragOriginX = rect.left
+  dragOriginY = rect.top
+  e.currentTarget.setPointerCapture?.(e.pointerId)
+}
+
+const onPointerMove = (e) => {
+  if (!isDragging.value) return
+  const dx = e.clientX - dragStartX
+  const dy = e.clientY - dragStartY
+  if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+    dragMoved = true
+  }
+  if (!dragMoved) return
+  const maxX = window.innerWidth - 48
+  const maxY = window.innerHeight - 48
+  const nextX = Math.max(8, Math.min(maxX, dragOriginX + dx))
+  const nextY = Math.max(8, Math.min(maxY, dragOriginY + dy))
+  bellPos.value = { x: Math.round(nextX), y: Math.round(nextY) }
+}
+
+const onPointerUp = (e) => {
+  if (!isDragging.value) return
+  isDragging.value = false
+  e.currentTarget.releasePointerCapture?.(e.pointerId)
+  if (dragMoved) {
+    // Ouverture du popup à l'endroit où la cloche a été déposée
+    isOpen.value = true
+    if (canUseNotifications.value) fetchNotifications()
+  } else if (bellPos.value) {
+    // Clic simple quand la cloche a été déplacée -> retour à sa place d'origine
+    bellPos.value = null
+  } else {
+    toggleDropdown()
+  }
+}
 const props = defineProps({
   embedded: { type: Boolean, default: false }
 })
@@ -306,10 +372,14 @@ onBeforeUnmount(() => {
   padding: 16px;
 }
 
+.notif-bell-btn {
+  touch-action: none;
+  user-select: none;
+}
+
 .notif-popup {
-  width: 100%;
-  max-width: 420px;
-  max-height: 82vh;
+  width: min(92vw, 400px);
+  max-height: 75vh;
   background: #0f172a;
   color: #f8fafc;
   border: 1px solid #334155;
