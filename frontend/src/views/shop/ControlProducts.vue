@@ -327,13 +327,12 @@ export default {
            try {
                const response = await shopsService.getControlHistory(this.shopId, 80);
                const items = response.data?.items || [];
-               const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
-               const rows = items.length
-                   ? items.map(item => `<tr><td>${escapeHtml(item.product_name)}</td><td>${escapeHtml(item.action)}</td><td>${item.quantity ?? 0}</td><td>${new Date(item.created_at).toLocaleDateString('fr-FR')}</td></tr>`).join('')
-                   : '<tr><td colspan="4">Aucun contrôle enregistré</td></tr>';
+               const lines = items.length
+                   ? items.map(item => `• ${item.product_name ?? ''} — ${item.action ?? ''} (${item.quantity ?? 0}) · ${new Date(item.created_at).toLocaleDateString('fr-FR')}`).join('\n')
+                   : 'Aucun contrôle enregistré';
                const alert = await alertController.create({
                    header: this.translate('controls.controlHistoryTitle'),
-                   message: `<div style="max-height:60vh;overflow:auto"><table style="width:100%;text-align:left"><thead><tr><th>${this.translate('controls.productCol')}</th><th>${this.translate('controls.actionCol')}</th><th>${this.translate('controls.qtyCol')}</th><th>${this.translate('controls.dateCol')}</th></tr></thead><tbody>${rows}</tbody></table></div>`,
+                   message: lines,
                    buttons: ['Fermer']
                });
                await alert.present();
