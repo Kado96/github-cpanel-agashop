@@ -4,12 +4,13 @@
     :class="[{ 'notification-center-embedded': props.embedded }, bellThemeClass]"
     :style="bellPositionStyle"
   >
-    <!-- Bouton Cloche de Notification (appui long pour déplacer) -->
+    <!-- Bouton Cloche de Notification (1 clic+glisser pour déplacer, double clic pour ouvrir) -->
     <button
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
+      @dblclick="toggleDropdown"
       :title="canUseNotifications ? translate('notifications.title') : translate('notifications.premiumRequired')"
       class="notif-bell-btn"
       :aria-label="translate('notifications.title')"
@@ -152,16 +153,7 @@ const onPointerUp = (e) => {
   if (!isDragging.value) return
   isDragging.value = false
   e.currentTarget.releasePointerCapture?.(e.pointerId)
-  if (dragMoved) {
-    // Ouverture du popup à l'endroit où la cloche a été déposée
-    isOpen.value = true
-    if (canUseNotifications.value) fetchNotifications()
-  } else if (bellPos.value) {
-    // Clic simple quand la cloche a été déplacée -> retour à sa place d'origine
-    bellPos.value = null
-  } else {
-    toggleDropdown()
-  }
+  // Glisser-déposer = déplace uniquement ; double clic = ouvre/ferme le popup
 }
 const props = defineProps({
   embedded: { type: Boolean, default: false }
