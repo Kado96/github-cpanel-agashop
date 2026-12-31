@@ -29,73 +29,59 @@
       </span>
     </button>
 
-    <!-- Dropdown / Panneau des Notifications -->
-    <div
-      v-if="isOpen"
-      class="origin-top-right absolute right-0 mt-2 w-80 md:w-96 rounded-md shadow-lg bg-white dark:bg-gray-800 ring-1 ring-black ring-opacity-5 z-50 divide-y divide-gray-100 dark:divide-gray-700"
-    >
-      <div v-if="!canUseNotifications" class="p-4 text-center text-xs text-gray-600 dark:text-gray-300">
-        <strong class="block mb-1">{{ translate('notifications.premiumTitle') }}</strong>
-        {{ translate('notifications.premiumRequired') }}
-      </div>
-      <div class="p-3 flex items-center justify-between">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-          {{ translate('notifications.title') }}
-        </h3>
-        <button
-          v-if="unreadCount > 0"
-          @click="markAllAsRead"
-          class="text-xs text-blue-600 hover:text-blue-800 dark:text-blue-400 font-medium"
-        >
-          {{ translate('notifications.markAll') }}
-        </button>
-      </div>
-
-      <div v-if="canUseNotifications" class="px-3 pb-3 border-b border-gray-100 dark:border-gray-700">
-        <p class="text-xs font-semibold text-gray-500 mb-2">{{ translate('notifications.channels') }}</p>
-        <label v-for="channel in preferenceChannels" :key="channel.key" class="flex items-center justify-between text-xs text-gray-600 dark:text-gray-300 py-1">
-          <span>{{ translate(channel.labelKey) }}</span>
-          <input type="checkbox" :checked="preferences[channel.key]" :disabled="channel.disabled" @change="updatePreference(channel.key, $event.target.checked)" />
-          <small v-if="channel.disabled" class="ml-2 text-gray-400">{{ translate('notifications.comingSoon') }}</small>
-        </label>
-      </div>
-
-      <div v-if="canUseNotifications" class="max-h-80 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
-      <div
-          v-for="item in notifications"
-          :key="item.id"
-          @click="handleNotification(item)"
-          :class="[
-            'p-3 cursor-pointer transition hover:bg-gray-50 dark:hover:bg-gray-700',
-            !item.is_read ? 'bg-blue-50/50 dark:bg-blue-900/20' : ''
-          ]"
-        >
-          <div class="flex items-start justify-between">
-            <span
-              :class="[
-                'text-xs font-semibold px-2 py-0.5 rounded-full',
-                getTypeBadgeClass(item.notification_type)
-              ]"
+    <!-- Overlay sombre + Popup des Notifications -->
+    <div v-if="isOpen" class="notif-backdrop" @click.self="isOpen = false">
+      <div class="notif-popup" role="dialog" aria-modal="true">
+        <div class="notif-header">
+          <h3 class="notif-title">
+            {{ translate('notifications.title') }}
+          </h3>
+          <div class="notif-header-actions">
+            <button
+              v-if="unreadCount > 0"
+              @click="markAllAsRead"
+              class="notif-mark-all"
             >
-              {{ getTypeLabel(item.notification_type) }}
-            </span>
-            <span class="text-xs text-gray-400">
-              {{ formatDate(item.created_at) }}
-            </span>
+              {{ translate('notifications.markAll') }}
+            </button>
+            <button @click="isOpen = false" class="notif-close" aria-label="Fermer">✕</button>
           </div>
-          <h4 class="text-sm font-medium text-gray-900 dark:text-white mt-1">
-            {{ item.title }}
-          </h4>
-          <p class="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
-            {{ item.message }}
-          </p>
         </div>
 
-        <div
-          v-if="notifications.length === 0"
-          class="p-4 text-center text-xs text-gray-500 dark:text-gray-400"
-        >
-          {{ translate('notifications.empty') }}
+        <div v-if="!canUseNotifications" class="notif-empty">
+          <strong>{{ translate('notifications.premiumTitle') }}</strong>
+          <p>{{ translate('notifications.premiumRequired') }}</p>
+        </div>
+
+        <div v-if="canUseNotifications" class="notif-channels">
+          <p class="notif-section-label">{{ translate('notifications.channels') }}</p>
+          <label v-for="channel in preferenceChannels" :key="channel.key" class="notif-channel-row">
+            <span>
+              {{ translate(channel.labelKey) }}
+              <small v-if="channel.disabled" class="notif-soon">{{ translate('notifications.comingSoon') }}</small>
+            </span>
+            <input type="checkbox" :checked="preferences[channel.key]" :disabled="channel.disabled" @change="updatePreference(channel.key, $event.target.checked)" />
+          </label>
+        </div>
+
+        <div v-if="canUseNotifications" class="notif-list">
+          <div
+            v-for="item in notifications"
+            :key="item.id"
+            @click="handleNotification(item)"
+            :class="['notif-item', !item.is_read ? 'notif-item-unread' : '']"
+          >
+            <div class="notif-item-top">
+              <span class="notif-badge">{{ getTypeLabel(item.notification_type) }}</span>
+              <span class="notif-date">{{ formatDate(item.created_at) }}</span>
+            </div>
+            <h4 class="notif-item-title">{{ item.title }}</h4>
+            <p class="notif-item-msg">{{ item.message }}</p>
+          </div>
+
+          <div v-if="notifications.length === 0" class="notif-empty">
+            {{ translate('notifications.empty') }}
+          </div>
         </div>
       </div>
     </div>
@@ -308,9 +294,165 @@ onBeforeUnmount(() => {
   display: block;
 }
 
-.notification-center-root > div {
-  top: 48px;
-  right: 0;
+.notif-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(4px);
+  z-index: 10020;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.notif-popup {
+  width: 100%;
+  max-width: 420px;
+  max-height: 82vh;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.notif-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: #1e293b;
+  border-bottom: 1px solid #334155;
+}
+
+.notif-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.notif-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.notif-mark-all {
+  background: transparent;
+  border: none;
+  color: #fb923c;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notif-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notif-channels {
+  padding: 12px 16px;
+  border-bottom: 1px solid #334155;
+  background: #0f172a;
+}
+
+.notif-section-label {
+  margin: 0 0 8px 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+}
+
+.notif-channel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 13px;
+  color: #e2e8f0;
+}
+
+.notif-soon {
+  margin-left: 6px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.notif-list {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.notif-item {
+  padding: 12px 16px;
+  border-bottom: 1px solid #1e293b;
+  cursor: pointer;
+}
+
+.notif-item:hover {
+  background: #1e293b;
+}
+
+.notif-item-unread {
+  background: rgba(234, 88, 12, 0.14);
+}
+
+.notif-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.notif-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #ea580c;
+  color: #ffffff;
+}
+
+.notif-date {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.notif-item-title {
+  margin: 2px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.notif-item-msg {
+  margin: 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.notif-empty {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: #cbd5e1;
 }
 
 .notification-center-embedded {
