@@ -253,20 +253,40 @@ onBeforeUnmount(() => {
 <style scoped>
 .notification-center-root {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 10px);
-  right: 10px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  right: 16px;
   z-index: 10010;
 }
 
 .notification-center-root > button {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 9999px;
-  color: #ffffff;
-  background: #ea580c;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.2);
+  border: 2px solid #ea580c;
+  color: #ea580c;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+  cursor: pointer;
+}
+
+.notification-center-root > button svg {
+  width: 24px;
+  height: 24px;
+  display: block;
 }
 
 .notification-center-root > button:hover {
-  background: #c2410c;
+  background: #fff7ed;
+}
+
+.notification-center-root > div {
+  bottom: 58px;
+  top: auto;
+  right: 0;
 }
 
 .notification-center-embedded {
