@@ -1,0 +1,13 @@
+---
+description: AgaShop shared project context and safety rules
+alwaysApply: true
+---
+
+Read `AGENTS.md` and `PROJECT_CONTEXT.md` before changing code. Keep the shared context updated with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/sync-agent-context.ps1
+```
+
+Do not delete `.git`, the database, photos, or migrations. Do not use `git reset --hard`. Preserve existing permissions and SMTP/SMS identifiers.
+

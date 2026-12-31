@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Volume du Stock</span>
+            <span>{{ translate('stock.stockVolumeTitle') }}</span>
           </div>
         </ion-title>
       </ion-toolbar>
@@ -24,30 +24,30 @@
     <ion-content class="stock-volume-dashboard-content">
       <!-- 1. Header Card: Physical Quantity Summary -->
       <div class="summary-box">
-        <h2 class="summary-title">Volume Physique Total</h2>
+        <h2 class="summary-title">{{ translate('stock.totalPhysicalVolume') }}</h2>
         <div class="summary-row large-stat">
-          <span class="summary-value blue-text">{{ totalUnits }}</span>
-          <span class="summary-unit">Unités</span>
+          <span class="summary-value blue-text">{{ number(totalUnits, { maximumFractionDigits: 0 }) }}</span>
+          <span class="summary-unit">{{ translate('stock.unitsLabel') }}</span>
         </div>
         <div class="summary-divider"></div>
         <div class="summary-row small-stat">
-          <span class="summary-label">Valeur totale (Achat) :</span>
-          <span class="summary-val blue-text">{{ formatMoney(totalStockValue) }} BIF</span>
+          <span class="summary-label">{{ translate('stock.totalPurchaseValue') }}</span>
+          <span class="summary-val blue-text">{{ formatMoney(totalStockValue) }}</span>
         </div>
         <div class="summary-row small-stat">
-          <span class="summary-label">Moyenne par article :</span>
-          <span class="summary-val">{{ avgUnitsPerProduct.toFixed(1) }} unités</span>
+          <span class="summary-label">{{ translate('stock.avgPerArticle') }}</span>
+          <span class="summary-val">{{ number(avgUnitsPerProduct, { maximumFractionDigits: 1 }) }} {{ translate('stock.unitsLower') }}</span>
         </div>
         <div class="summary-row small-stat">
-          <span class="summary-label">Références en stock :</span>
-          <span class="summary-val">{{ productsCount }} articles</span>
+          <span class="summary-label">{{ translate('stock.referencesInStock') }}</span>
+          <span class="summary-val">{{ productsCount }} {{ translate('stock.articlesUnit') }}</span>
         </div>
       </div>
 
       <!-- 2. Action Buttons -->
       <div class="actions-group">
         <ion-button expand="block" fill="outline" color="dark" class="btn-rect" @click="viewHistory">
-          Détail des quantités par article
+          {{ translate('stock.detailQuantitiesPerArticle') }}
         </ion-button>
       </div>
 
@@ -82,7 +82,7 @@
             </g>
 
             <text x="50" y="50" class="donut-center-text" text-anchor="middle" dominant-baseline="middle">
-              Volume par Catégorie
+              {{ translate('stock.volumeByCategory') }}
             </text>
           </svg>
         </div>
@@ -99,11 +99,11 @@
       <!-- 3b. Top Volume Section -->
       <div class="chart-area quantity-map-container" v-if="currentView === 'top'">
         <div class="top-articles-box">
-          <h3 class="box-title">Classement des Volumes Physiques</h3>
+          <h3 class="box-title">{{ translate('stock.physicalVolumeRanking') }}</h3>
           <div v-for="(art, i) in topVolumeProducts" :key="i" class="art-row">
             <span class="art-rank">{{ i + 1 }}.</span>
             <span class="art-name">{{ art.name }}</span>
-            <span class="art-val">{{ art.value }} unités</span>
+            <span class="art-val">{{ art.value }} {{ translate('stock.unitsLower') }}</span>
           </div>
         </div>
       </div>
@@ -111,10 +111,10 @@
       <!-- 4. Toggle Pills -->
       <div class="view-toggle-pills">
         <ion-button :color="currentView === 'donut' ? 'success' : 'light'" class="pill-btn-ion" @click="currentView = 'donut'">
-          Volume / Catégorie
+          {{ translate('stock.volumePerCategoryBtn') }}
         </ion-button>
         <ion-button :color="currentView === 'top' ? 'success' : 'light'" class="pill-btn-ion" @click="currentView = 'top'">
-          Vérification Volumes
+          {{ translate('stock.volumeVerificationBtn') }}
         </ion-button>
       </div>
 
@@ -136,6 +136,7 @@ import {
 } from '@ionic/vue';
 import { arrowBackOutline } from 'ionicons/icons';
 import { productsService } from '../../services/api/products';
+import { translate } from '../../i18n';
 
 const CHART_COLORS = [
   '#4E79A7', '#F28E2B', '#E15759', '#76B7B2', '#59A14F', '#EDC948',
@@ -161,6 +162,7 @@ export default {
   },
   data() {
     return {
+      translate,
       arrowBackOutline,
       currentView: 'donut',
       totalUnits: 0,
@@ -269,8 +271,7 @@ export default {
       }
     },
     formatMoney(val) {
-      if (!val) return "0";
-      return parseFloat(val).toLocaleString('fr-FR');
+      return `${this.money(val)}`;
     },
     getShopFromLocalStorage() {
       try {

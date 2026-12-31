@@ -15,7 +15,7 @@
 
           <ion-title color="light">
             <div class="header-title-container">
-              <span>MesAchats</span>
+              <span>{{ translate('supply.title') }}</span>
             </div>
           </ion-title>
 
@@ -34,7 +34,7 @@
             name="search"
             v-model="keyword" 
             show-clear-button="focus" 
-            placeholder="Rechercher"
+            :placeholder="translate('supply.searchPlaceholder')"
           ></ion-searchbar>
           <ion-progress-bar type="indeterminate" v-if="loading"></ion-progress-bar>
         </ion-toolbar>
@@ -46,11 +46,11 @@
       <ion-buttons class="ion-justify-content-center ion-no-padding">
         <ion-button fill="clear" color="light" :class="{ active: mode === 'enregistrer' }" @click="onEnregistrerClick">
           <ion-icon slot="start" :icon="documentTextOutline"></ion-icon>
-          Enregistrer un achat
+          {{ translate('supply.recordPurchase') }}
         </ion-button>
         <ion-button fill="clear" color="light" :class="{ active: mode === 'historique' }" @click="setMode('historique')">
           <ion-icon slot="start" :icon="timeOutline"></ion-icon>
-          Historique des achats
+          {{ translate('supply.purchaseHistory') }}
         </ion-button>
       </ion-buttons>
     </ion-toolbar>
@@ -64,13 +64,13 @@
         <ion-select
           id="history-filter-category"
           name="filter_category"
-          :interface-options="{ header: 'Catégorie' }"
+          :interface-options="{ header: translate('supply.category') }"
           v-model="filterCategoryId"
-          placeholder="Catégorie"
+          :placeholder="translate('supply.category')"
           interface="alert"
           @ionChange="onFilterCategoryChange"
         >
-          <ion-select-option :value="null">Toutes les catégories</ion-select-option>
+          <ion-select-option :value="null">{{ translate('supply.allCategories') }}</ion-select-option>
           <ion-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
             {{ cat.name }}
           </ion-select-option>
@@ -80,13 +80,13 @@
         <ion-select
           id="history-filter-sub-category"
           name="filter_sub_category"
-          :interface-options="{ header: 'Sous-catégorie' }"
+          :interface-options="{ header: translate('supply.subCategory') }"
           v-model="filterSubCategoryId"
-          placeholder="Sous-catégorie"
+          :placeholder="translate('supply.subCategory')"
           interface="alert"
           :disabled="!filterCategoryId"
         >
-          <ion-select-option :value="null">Toutes les sous-catégories</ion-select-option>
+          <ion-select-option :value="null">{{ translate('supply.allSubCategories') }}</ion-select-option>
           <ion-select-option v-for="sub in filterSubCategories" :key="sub.id" :value="sub.id">
             {{ sub.name }}
           </ion-select-option>
@@ -95,16 +95,16 @@
     </div>
 
     <ion-list ref="historiqueList" class="products-list-compact">
-      <ion-list-header>Totals : {{ money(totals ?? 0) }} BIF · Quantité : {{ totals_quantity ?? 0 }}</ion-list-header>
+      <ion-list-header>{{ translate('supply.totalsLabel') }} {{ money(totals ?? 0) }} · {{ translate('supply.quantityLabel') }} {{ number(totals_quantity ?? 0, { maximumFractionDigits: 0 }) }}</ion-list-header>
       <ion-item-sliding v-for="supply in filteredDisplayedSupplies" :key="supply.id">
         <ion-item-options side="start">
           <ion-item-option @click="openEditSupplyModal(supply)" color="primary">
             <ion-icon size="large" slot="top" :icon="createOutline"></ion-icon>
-            Modifier
+            {{ translate('supply.edit') }}
           </ion-item-option>
           <ion-item-option @click="confirmDeleteSupply(supply)" color="danger">
             <ion-icon size="large" slot="top" :icon="trashOutline"></ion-icon>
-            Supprimer
+            {{ translate('supply.delete') }}
           </ion-item-option>
         </ion-item-options>
 
@@ -115,16 +115,16 @@
           <ion-label>
             <h2>{{ supply?.product?.name }}</h2>
             <p v-if="getCategoryLabel(supply)" class="category-label">{{ getCategoryLabel(supply) }}</p>
-            <p>Quantité : {{ supply?.quantity ?? '—' }}</p>
-            <ion-text>P.A.U : {{ money(supply?.quantity ? supply.total_buy_price / supply.quantity : 0) }} BIF</ion-text>
+            <p>{{ translate('supply.quantityLabel') }} {{ supply?.quantity == null ? '—' : number(supply.quantity, { maximumFractionDigits: 0 }) }}</p>
+            <ion-text>{{ translate('supply.unitBuyPrice') }} {{ supply?.quantity ? number(Number(supply.total_buy_price) / Number(supply.quantity)) + ' FBU' : '0 FBU' }}</ion-text>
             <br />
-            <ion-text>P.A.T : {{ money(supply?.total_buy_price ?? 0) }} BIF</ion-text>
+            <ion-text>{{ translate('supply.totalBuyPrice') }} {{ money(supply?.total_buy_price ?? 0) }}</ion-text>
             <br />
             <ion-text>
-              P.V.U : {{ money(Number(supply?.sale_price) || Number(supply?.product?.sale_price) || 0) }} BIF
+              {{ translate('supply.unitSalePrice') }} {{ money(Number(supply?.sale_price) || Number(supply?.product?.sale_price) || 0) }}
             </ion-text>
             <br />
-            <ion-text color="primary">Date : {{ formatDateTime(supply?.created_at) }}</ion-text>
+            <ion-text color="primary">{{ translate('supply.dateLabel') }} {{ formatDateTime(supply?.created_at) }}</ion-text>
           </ion-label>
         </ion-item>
 
@@ -141,13 +141,13 @@
       </ion-item-sliding>
       
       <ion-infinite-scroll @ionInfinite="loadMoreSupplies" :disabled="!hasNextPage" id="supplies-infinite-scroll">
-        <ion-infinite-scroll-content loading-spinner="bubbles" loading-text="Chargement de l'historique..."></ion-infinite-scroll-content>
+        <ion-infinite-scroll-content loading-spinner="bubbles" :loading-text="translate('supply.loadingHistory')"></ion-infinite-scroll-content>
       </ion-infinite-scroll>
 
       <ion-item v-if="filteredDisplayedSupplies.length === 0 && !loading" lines="none">
         <ion-label class="ion-text-center">
-          <p v-if="displayedSupplies.length === 0">Aucun achat sur la période.</p>
-          <p v-else>Aucun achat ne correspond aux filtres sélectionnés.</p>
+          <p v-if="displayedSupplies.length === 0">{{ translate('supply.noPurchasePeriod') }}</p>
+          <p v-else>{{ translate('supply.noPurchaseMatch') }}</p>
         </ion-label>
       </ion-item>
     </ion-list>
@@ -155,7 +155,7 @@
 
   <!-- En mode Enregistrer : uniquement la barre d’actions -->
   <div v-else class="ion-padding ion-text-center">
-    <p>Cliquez sur « Enregistrer un achat » pour ajouter un achat.</p>
+    <p>{{ translate('supply.recordPurchaseHint') }}</p>
   </div>
 </ion-content>
 </ion-page>
@@ -220,6 +220,7 @@ import CustomSearch from '../../components/CustomSearch.vue';
 import { suppliesService, productsService, categoriesService, subCategoriesService } from '../../services/api';
 import { axiosService } from '../../plugins/axios';
 import globalMixins from '../../composables/mixins';
+import { translate } from '../../i18n';
 
 function getMediaBaseUrl() {
   const base = axiosService?.defaults?.baseURL ?? '';
@@ -275,6 +276,7 @@ export default {
    },
    setup() {
      return {
+       translate,
        cartOutline,
        home,
        exitOutline,
@@ -430,7 +432,7 @@ export default {
                 this.supplies = results;
                 this.$store.state.supplies = data;
                 if (results.length === 0 && (this.dateRange.du || this.dateRange.au || this.keyword)) {
-                  this.showTostMsg('Aucun achat correspondant à vos critères.', 'tertiary', 5000);
+                  this.showTostMsg(this.translate('supply.noPurchaseMatch'), 'tertiary', 5000);
                 }
               } else {
                 this.supplies = [...this.supplies, ...results];
@@ -478,7 +480,7 @@ export default {
              const results = data?.results ?? [];
              const hasResults = results.length > 0;
              if (!hasResults)
-               this.showTostMsg('Aucun achat sur cette période. La liste affiche le vide.', 'tertiary', 5000);
+               this.showTostMsg(this.translate('supply.noPurchasePeriod'), 'tertiary', 5000);
              this.$store.state.supplies = data;
              this.supplies = results;
              this.totals = data?.totals ?? null;
@@ -494,7 +496,7 @@ export default {
          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
          const modal = await modalController.create({
            component: CustomSearch,
-           componentProps: { shopIdProp: this.shopId, initialDu: this.dateRange.du, initialAu: this.dateRange.au, introMessage: 'Choisissez la période pour filtrer les achats.' },
+           componentProps: { shopIdProp: this.shopId, initialDu: this.dateRange.du, initialAu: this.dateRange.au, introMessage: this.translate('supply.filterPeriodIntro') },
            initialBreakpoint: 0.75,
            breakpoints: [0, 0.75, 1],
          });
@@ -528,11 +530,11 @@ export default {
        async confirmDeleteSupply(supply) {
          const productName = supply?.product?.name ?? supply?.product?.product?.name ?? 'cet achat';
          const alert = await alertController.create({
-           header: 'Supprimer l\'achat',
-           message: `Voulez-vous vraiment supprimer l'achat « ${productName } » ? Cette action est irréversible.`,
+           header: this.translate('supply.deletePurchaseHeader'),
+           message: `${this.translate('supply.deletePurchaseMsgPrefix')}${productName}${this.translate('supply.deletePurchaseMsgSuffix')}`,
            buttons: [
-             { text: 'Annuler', role: 'cancel' },
-             { text: 'Supprimer', role: 'destructive', handler: () => this.deleteSupply(supply) }
+             { text: this.translate('supply.cancel'), role: 'cancel' },
+             { text: this.translate('supply.delete'), role: 'destructive', handler: () => this.deleteSupply(supply) }
            ]
          });
          await alert.present();
@@ -542,7 +544,7 @@ export default {
          if (!id) return;
          try {
            await suppliesService.deleteSupply(id);
-           this.showTostMsg('Achat supprimé.', 'success', 3000);
+           this.showTostMsg(this.translate('supply.purchaseDeleted'), 'success', 3000);
            this.fetchSupplies();
          } catch (err) {
            this.errorOrRefresh(err, () => this.fetchSupplies());
@@ -559,8 +561,11 @@ export default {
            const pickerModal = await modalController.create({
              component: SupplyProductPicker,
              componentProps: { shopIdProp: this.shopId },
-             initialBreakpoint: 0.75,
-             breakpoints: [0, 0.75, 1],
+             initialBreakpoint: 1,
+             breakpoints: [1],
+             handle: false,
+             backdropDismiss: false,
+             cssClass: 'supply-picker-fullscreen-modal',
            });
            await pickerModal.present();
            const { data: selectedProduct, role } = await pickerModal.onWillDismiss();

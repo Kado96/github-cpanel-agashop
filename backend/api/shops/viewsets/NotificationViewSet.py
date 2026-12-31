@@ -5,8 +5,11 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from django.conf import settings
+from django.db.models import Q
 from api.shops.models import Shop, ControlNotification, LumiCashTransaction
 from api.shops.serializers.NotificationSerializer import ControlNotificationSerializer, LumiCashTransactionSerializer
+from api.shops.subscription_policy import PLAN_PRICES, get_agent_commission, get_platform_revenue
 
 
 class NotificationViewSet(viewsets.ModelViewSet):
@@ -18,10 +21,15 @@ class NotificationViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        if user.is_superuser:
+        is_admin = user.is_superuser or user.groups.filter(name__iexact='admin').exists()
+        if is_admin:
             return ControlNotification.objects.all()
-        # Si c'est un propriétaire ou agent
-        return ControlNotification.objects.filter(shop__owner__user=user)
+        # Les notifications internes sont disponibles pendant la phase actuelle
+        # où les abonnements ne sont pas encore la source de vérité. Les canaux
+        # email/SMS pourront être protégés séparément dans le pack Premium.
+        return ControlNotification.objects.filter(
+            Q(shop__owner__user=user) | Q(shop__agent__user=user),
+        ).distinct()
 
     @action(detail=True, methods=['post'])
     def mark_as_read(self, request, pk=None):
@@ -42,12 +50,7 @@ class LumiCashPaymentViewSet(viewsets.ViewSet):
     ViewSet pour la gestion des paiements d'abonnement AgaShop via LumiCash.
     """
 
-    PLAN_PRICES = {
-        'MONTHLY': 15000.00,   # 15,000 BIF
-        '3MONTHS': 40000.00,   # 40,000 BIF
-        '6MONTHS': 75000.00,   # 75,000 BIF
-        'YEARLY': 140000.00,   # 140,000 BIF
-    }
+    PLAN_PRICES = PLAN_PRICES
 
     PLAN_DAYS = {
         'MONTHLY': 30,
@@ -61,6 +64,12 @@ class LumiCashPaymentViewSet(viewsets.ViewSet):
         """
         Inicie une demande de paiement LumiCash pour un plan d'abonnement.
         """
+        if not settings.SUBSCRIPTION_PAYMENT_ENABLED:
+            return Response(
+                {'error': "Le paiement automatique n'est pas encore disponible. Contactez l'administrateur général."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         shop_id = request.data.get('shop_id')
         plan = request.data.get('plan')
         phone_number = request.data.get('phone_number')
@@ -110,6 +119,12 @@ class LumiCashPaymentViewSet(viewsets.ViewSet):
         """
         Callback/Webhook appelé par la passerelle LumiCash après validation USSD.
         """
+        if not settings.SUBSCRIPTION_PAYMENT_ENABLED:
+            return Response(
+                {'error': "Les callbacks de paiement sont désactivés tant que l'intégration n'est pas validée."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         reference_id = request.data.get('reference_id')
         lumicash_tx_id = request.data.get('lumicash_tx_id')
         status_code = request.data.get('status') # 'SUCCESS' ou 'FAILED'
@@ -144,18 +159,16 @@ class LumiCashPaymentViewSet(viewsets.ViewSet):
 
             # Calcul et attribution de la commission à l'agent qui gère la boutique
             if shop.agent:
-                from decimal import Decimal
-                rate_percentage = Decimal('10.00')  # 10% de commission par défaut sur les abonnements amenés par l'agent
-                commission_amount = (Decimal(str(tx.amount)) * rate_percentage) / Decimal('100')
                 from api.shops.models import Commission
+                commission_amount = get_agent_commission(tx.plan)
                 Commission.objects.create(
                     shop=shop,
                     account=shop.agent,
-                    commission_type='PERCENTAGE',
-                    rate=rate_percentage,
+                    commission_type='FIXED',
+                    rate=commission_amount,
                     amount=commission_amount,
                     status='PENDING',
-                    notes=f"Commission 10% sur souscription {tx.get_plan_display()} via LumiCash ({tx.amount} BIF)"
+                    notes=f"Commission fixe agent sur souscription {tx.get_plan_display()} ({tx.amount} BIF). Part AgaShop : {get_platform_revenue(tx.plan)} BIF."
                 )
                 ControlNotification.objects.create(
                     shop=shop,

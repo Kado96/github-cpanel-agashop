@@ -8,14 +8,14 @@
     <AuthLayout>
         <div class="wrapper">
              <div class="header-title">
-                <p>S'enregistrer</p>
+                <p>{{ t('register.title') }}</p>
             </div>
             <div class="login-container">
               <div class="login-form">
                 <div class="form-inputs">
                   <div class="form-group">
                       <ion-icon color="dark" :icon="mail"></ion-icon>
-                      <label for="register-email" class="sr-only">E-mail</label>
+                      <label for="register-email" class="sr-only">{{ t('register.emailLabel') }}</label>
                       <input
                         id="register-email"
                         name="email"
@@ -23,25 +23,25 @@
                         v-model="register.email"
                         autofocus="true"
                         autocomplete="email"
-                        placeholder="Votre e-mail"
+                        :placeholder="t('register.emailPlaceholder')"
                       >
                   </div>
                   <div class="form-group">
                       <ion-icon color="dark" :icon="personCircle"></ion-icon>
-                      <label for="register-username" class="sr-only">Nom d'utilisateur</label>
+                      <label for="register-username" class="sr-only">{{ t('register.usernameLabel') }}</label>
                       <input
                         id="register-username"
                         name="username"
                         type="text"
                         v-model="register.username"
                         autocomplete="username"
-                        placeholder="Nom d'utilisateur"
+                        :placeholder="t('register.usernamePlaceholder')"
                       >
                   </div>
                   <div class="form-group phone-container">
                       <div class="phone-inputs">
-                        <label for="register-country-code" class="sr-only">Code pays</label>
-                        <label for="register-phone" class="sr-only">Téléphone</label>
+                        <label for="register-country-code" class="sr-only">{{ t('register.countryCodeLabel') }}</label>
+                        <label for="register-phone" class="sr-only">{{ t('register.phoneLabel') }}</label>
                         <select 
                           id="register-country-code"
                           name="country_code"
@@ -58,20 +58,20 @@
                           type="tel"
                           v-model="register.phone_number"
                           autocomplete="tel"
-                          placeholder="Téléphone"
+                          :placeholder="t('register.phonePlaceholder')"
                         >
                       </div>
                   </div>
                   <div class="form-group">
                       <ion-icon color="dark" :icon="lockClosed"></ion-icon>
-                      <label for="register-password" class="sr-only">Mot de passe</label>
+                      <label for="register-password" class="sr-only">{{ t('register.passwordLabel') }}</label>
                       <input
                         id="register-password"
                         name="password"
                         type="password"
                         v-model="register.password"
                         autocomplete="new-password"
-                        placeholder="Mot de passe"
+                        :placeholder="t('register.passwordPlaceholder')"
                       >
                   </div>
                 </div>
@@ -93,7 +93,7 @@
                     color="primary"
                     router-link="/login"
                     class="main-nav-btn"
-                  >SE CONNECTER
+                  >{{ t('register.loginButton') }}
                   </ion-button>
               </div>
             </div>
@@ -112,6 +112,7 @@ import {
 } from 'ionicons/icons'
 import { authService } from '../../services/api'
 import { countries } from '../../services/countries'
+import { translate } from '../../i18n'
 
 /**
  * Composant RegisterPage
@@ -141,6 +142,9 @@ export default {
     IonIcon,
   },
   methods:{
+      t(key){
+        return translate(key)
+      },
       formatPhoneNumber(phone){
         // Enlever tous les espaces et caractères non numériques du numéro
         let cleaned = phone.replace(/\D/g, '')
@@ -158,32 +162,32 @@ export default {
       },
       performRegister(){
         if(this.register.email.trim()==""){
-          this.showTostMsg("Veuillez remplir votre e-mail","danger",5000)
+          this.showTostMsg(this.t('register.requiredEmail'),"danger",5000)
           this.spinner = false
           return       
         }
         if(!this.register.email.trim().includes("@")){
-          this.showTostMsg("Veuillez remplir un email valide !","danger",5000)
+          this.showTostMsg(this.t('register.invalidEmail'),"danger",5000)
           this.spinner = false
           return      
         }
         if(this.register.username.trim()==""){
-          this.showTostMsg("Veuillez remplir votre nom d'utilisateur","danger",5000)
+          this.showTostMsg(this.t('register.requiredUsername'),"danger",5000)
           this.spinner = false
           return       
         }
         if(this.register.phone_number.trim()==""){
-          this.showTostMsg("Veuillez remplir votre numéro de téléphone !","danger",5000)
+          this.showTostMsg(this.t('register.requiredPhone'),"danger",5000)
           this.spinner = false
           return        
         }
         if(this.register.password.trim()==""){
-          this.showTostMsg("Veuillez spécifier votre mot de passe !","danger",5000)
+          this.showTostMsg(this.t('register.requiredPassword'),"danger",5000)
           this.spinner = false
           return         
         }
         if(this.register.password.trim().length < 4){
-          this.showTostMsg("Le mot de passe doit contenir au moins 4 caractères !","danger",5000)
+          this.showTostMsg(this.t('register.passwordMinLength'),"danger",5000)
           this.spinner = false
           return         
         }
@@ -203,7 +207,7 @@ export default {
           authService.register(registerData)
           .then((res)=>{
             this.spinner=false
-            this.showTostMsg("Inscription réussie ! Veuillez vous connecter.","success",5000)
+            this.showTostMsg(this.t('register.success'),"success",5000)
             this.$router.push("/login")
           }).catch((err)=>{
             this.spinner=false

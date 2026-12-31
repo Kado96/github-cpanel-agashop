@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Détail des Quantités</span>
+            <span>{{ translate('stock.quantitiesDetailTitle') }}</span>
           </div>
         </ion-title>
 
@@ -33,7 +33,7 @@
           id="stock-volume-search"
           name="stock-volume-search"
           v-model="keyword" 
-          placeholder="Rechercher..." 
+          :placeholder="translate('stock.searchShortPlaceholder')" 
           animated
           color="light"
           class="custom-searchbar"
@@ -50,12 +50,12 @@
               id="stock-volume-category"
               name="stock-volume-category"
               v-model="filterCategoryId"
-              placeholder="Filtre par catégorie"
+              :placeholder="translate('stock.filterByCategory')"
               interface="popover"
               class="custom-select"
               @ionDismiss="removeFocus"
             >
-              <ion-select-option :value="null">Toutes les catégories</ion-select-option>
+              <ion-select-option :value="null">{{ translate('stock.allCategories') }}</ion-select-option>
               <ion-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
                 {{ cat.name }}
               </ion-select-option>
@@ -66,14 +66,14 @@
         <!-- Date range selectors for harmonization -->
         <div class="range-selector-container">
           <div class="date-picker-item">
-            <span class="picker-label">Du :</span>
+            <span class="picker-label">{{ translate('stock.fromLabel') }}</span>
             <ion-datetime-button datetime="stock-start-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="stock-start-date" name="stock-start-date" presentation="date" v-model="startDate" locale="fr-FR"></ion-datetime>
             </ion-modal>
           </div>
           <div class="date-picker-item">
-            <span class="picker-label">Au :</span>
+            <span class="picker-label">{{ translate('stock.toLabel') }}</span>
             <ion-datetime-button datetime="stock-end-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="stock-end-date" name="stock-end-date" presentation="date" v-model="endDate" locale="fr-FR"></ion-datetime>
@@ -84,13 +84,13 @@
 
       <!-- 2. Volume Summary Bar -->
       <div class="revenue-summary volume-summary">
-        Volume physique total : <span class="amount blue-text">{{ totalUnits }}</span> <span class="unit-label">articles</span>
+        {{ translate('stock.totalPhysicalVolumeColon') }} <span class="amount blue-text">{{ totalUnits }}</span> <span class="unit-label">{{ translate('stock.articlesUnit') }}</span>
       </div>
 
       <!-- 3. Table Header -->
       <div class="table-header volume-header">
-        <div class="col article-col italic">Article / Catégorie</div>
-        <div class="col total-col italic">Quantité Physique</div>
+        <div class="col article-col italic">{{ translate('stock.articleCategoryCol') }}</div>
+        <div class="col total-col italic">{{ translate('stock.physicalQuantityCol') }}</div>
       </div>
 
       <!-- 4. Units List -->
@@ -107,13 +107,13 @@
           </div>
           <div class="col total-col">
             <div class="stock-qty-badge" :class="p.quantity <= 0 ? 'red-bg' : (p.quantity <= 5 ? 'orange-bg' : 'blue-bg')">
-              {{ p.quantity }}
+              {{ number(p.quantity, { maximumFractionDigits: 0 }) }}
             </div>
           </div>
         </div>
 
         <div v-if="filteredProducts.length === 0 && !loading" class="empty-state">
-           Aucun produit correspondant.
+           {{ translate('stock.noMatchingProduct') }}
         </div>
       </div>
 
@@ -150,9 +150,10 @@ import {
   refreshCircleOutline,
   downloadOutline
 } from 'ionicons/icons';
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 import { productsService } from '../../services/api/products';
+import { translate } from '../../i18n';
 import { categoriesService } from '../../services/api/categories';
 import globalMixins from '../../composables/mixins';
 
@@ -274,6 +275,7 @@ export default {
     this.fetchCategories();
   },
   methods: {
+    translate,
     onStartDateChange(ev) {
       const val = ev.detail.value;
       if (val) {
@@ -319,6 +321,7 @@ export default {
       }
     },
     async exportToExcel() {
+       const XLSX = await getXlsx();
        if (this.products.length === 0) {
          this.showToastMsg('Aucune donnée à exporter', 'warning');
          return;

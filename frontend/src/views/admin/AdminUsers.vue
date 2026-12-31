@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Gestion des agents</span>
+            <span>{{ t('adminUsers.title') }}</span>
           </div>
         </ion-title>
 
@@ -32,7 +32,7 @@
       <ion-toolbar color="primary" class="search-toolbar">
         <ion-searchbar
           v-model="searchKeyword"
-          placeholder="Rechercher un agent..."
+          :placeholder="t('adminUsers.searchPlaceholder')"
           class="custom-searchbar"
           animated
           @ionClear="searchKeyword = ''"
@@ -41,64 +41,28 @@
     </ion-header>
   
     <ion-content>
-      <ion-list class="ion-margin">
-        <ion-list-header>
-          <ion-label>Liste des agents</ion-label>
-        </ion-list-header>
-
-        <ion-item-sliding v-for="user in filteredUsers" :key="user.id">
-          <ion-item-options side="start">
-            <ion-item-option @click="editUser(user)" color="primary">
-              <ion-icon size="large" slot="top" :icon="createOutline"></ion-icon>
-              Modifier
-            </ion-item-option>
-            <ion-item-option @click="confirmDelete(user)" color="danger">
-              <ion-icon size="large" slot="top" :icon="trashOutline"></ion-icon>
-              Supprimer
-            </ion-item-option>
-          </ion-item-options>
-
-          <ion-item button detail @click="openUserActions(user)">
-            <ion-avatar slot="start">
-              <ion-icon :icon="personCircleOutline" size="large"></ion-icon>
-            </ion-avatar>
-            <ion-label>
-              <h2>{{ user.id }} - {{ user.username || user.email }}</h2>
-              <p v-if="user.first_name || user.last_name">{{ user.first_name }} {{ user.last_name }}</p>
-              <p v-if="user.groups && user.groups.length > 0">
-                <ion-badge v-for="group in user.groups" :key="group" color="primary">{{ (typeof group === 'string' ? group : group.name) || group }}</ion-badge>
-              </p>
-              <p v-if="user.is_superuser">
-                <ion-badge color="danger">Superuser</ion-badge>
-              </p>
-              <p v-if="typeof user.shops_count === 'number'">
-                <ion-badge color="secondary">{{ user.shops_count }} boutique(s)</ion-badge>
-              </p>
-            </ion-label>
-          </ion-item>
-
-          <ion-item-options side="end">
-            <ion-item-option @click="editUser(user)" color="primary">
-              <ion-icon size="large" slot="top" :icon="createOutline"></ion-icon>
-              Modifier
-            </ion-item-option>
-            <ion-item-option @click="viewAccount(user)" color="secondary">
-              <ion-icon size="large" slot="top" :icon="personOutline"></ion-icon>
-              Compte
-            </ion-item-option>
-            <ion-item-option @click="confirmDelete(user)" color="danger">
-              <ion-icon size="large" slot="top" :icon="trashOutline"></ion-icon>
-              Supprimer
-            </ion-item-option>
-          </ion-item-options>
-        </ion-item-sliding>
-
-        <ion-item v-if="filteredUsers.length === 0">
-          <ion-label>
-            <p>Aucun agent trouvé.</p>
-          </ion-label>
-        </ion-item>
-      </ion-list>
+      <div class="admin-table-shell">
+        <div class="table-summary">
+          <div><strong>{{ filteredUsers.length }}</strong><span>{{ t('adminUsers.usersCount') }}</span></div>
+          <div><strong>{{ activeUsersCount }}</strong><span>{{ t('adminUsers.activeCount') }}</span></div>
+          <div><strong>{{ superUsersCount }}</strong><span>{{ t('adminUsers.superuserCount') }}</span></div>
+        </div>
+        <div class="responsive-table" v-if="filteredUsers.length">
+          <table class="admin-table">
+            <thead><tr><th>{{ t('adminUsers.colUser') }}</th><th>{{ t('adminUsers.colRole') }}</th><th>{{ t('adminUsers.colShops') }}</th><th>{{ t('adminUsers.colStatus') }}</th><th>{{ t('adminUsers.colActions') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="user in filteredUsers" :key="user.id" @click="openUserActions(user)">
+                <td><strong>{{ user.username || user.email }}</strong><small>{{ user.email || t('adminUsers.noEmail') }}</small></td>
+                <td><span class="role-pill" :class="roleClass(user)">{{ roleLabel(user) }}</span></td>
+                <td>{{ user.shops_count ?? 0 }}</td>
+                <td><span class="status-pill" :class="user.is_active ? 'is-active' : 'is-inactive'">{{ user.is_active ? t('adminUsers.active') : t('adminUsers.inactive') }}</span></td>
+                <td class="row-actions"><ion-button size="small" fill="clear" @click.stop="editUser(user)">{{ t('common.edit') }}</ion-button><ion-button size="small" color="danger" fill="clear" @click.stop="confirmDelete(user)">{{ t('common.delete') }}</ion-button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="empty-state" v-else>{{ t('adminUsers.noUsersFound') }}</div>
+      </div>
     </ion-content>
 
     <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="ion-margin users-fab">
@@ -110,6 +74,7 @@
 </template>
 
 <script>
+import { translate } from '../../i18n';
 import {
   IonHeader,
   IonPage,
@@ -150,7 +115,7 @@ import {
 import { usersService, accountsService } from '../../services/api';
 import { defineAsyncComponent } from 'vue';
 import mixins from '../../composables/mixins';
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 
 const UserForm = defineAsyncComponent(() => import('../../components/admin/UserForm.vue'));
@@ -198,6 +163,22 @@ export default {
     }
   },
   computed: {
+    activeUsersCount() {
+      return (this.users || []).filter(user => user.is_active !== false).length;
+    },
+    superUsersCount() {
+      return (this.users || []).filter(user => user.is_superuser).length;
+    },
+    roleLabel() {
+      return (user) => {
+        if (user.is_superuser) return 'Super administrateur';
+        const groups = (user.groups || []).map(group => (typeof group === 'string' ? group : group.name) || '').filter(Boolean);
+        return groups.length ? groups.join(', ') : 'Utilisateur';
+      };
+    },
+    roleClass() {
+      return (user) => user.is_superuser ? 'role-super' : ((user.groups || []).length ? 'role-user' : 'role-basic');
+    },
     filteredUsers() {
       let list = this.users || [];
       if (this.searchKeyword && this.searchKeyword.trim() !== '') {
@@ -231,6 +212,7 @@ export default {
     });
   },
   methods: {
+    t: translate,
     goHome() {
       const user = this.$store.state.user;
       const groups = user?.groups || [];
@@ -412,6 +394,7 @@ export default {
         });
     },
     async exportToExcel() {
+      const XLSX = await getXlsx();
       if (!this.filteredUsers || this.filteredUsers.length === 0) {
         this.showTostMsg("Aucun agent à exporter.", "warning", 3000);
         return;
@@ -442,6 +425,28 @@ export default {
 ion-content {
   --background: #f8fafc;
 }
+
+.admin-table-shell { padding: 18px; }
+.table-summary { display: flex; gap: 12px; margin-bottom: 14px; }
+.table-summary > div { flex: 1; background: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 3px 12px rgba(15, 23, 42, .06); }
+.table-summary strong, .table-summary span { display: block; }
+.table-summary strong { font-size: 1.25rem; color: var(--ion-color-primary); }
+.table-summary span { color: #64748b; font-size: .78rem; }
+.responsive-table { overflow-x: auto; background: #fff; border-radius: 16px; box-shadow: 0 4px 18px rgba(15, 23, 42, .07); }
+.admin-table { width: 100%; border-collapse: collapse; min-width: 720px; }
+.admin-table th, .admin-table td { padding: 14px 16px; text-align: left; border-bottom: 1px solid #eef2f7; }
+.admin-table th { background: #f8fafc; color: #475569; font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; }
+.admin-table tbody tr { cursor: pointer; transition: background .18s ease, transform .18s ease; }
+.admin-table tbody tr:hover { background: #fff7ed; transform: translateX(2px); }
+.admin-table td small { display: block; color: #64748b; margin-top: 3px; }
+.role-pill, .status-pill { display: inline-flex; border-radius: 999px; padding: 4px 9px; font-size: .72rem; font-weight: 700; }
+.role-super { color: #991b1b; background: #fee2e2; }
+.role-user { color: #1d4ed8; background: #dbeafe; }
+.role-basic { color: #475569; background: #e2e8f0; }
+.is-active { color: #166534; background: #dcfce7; }
+.is-inactive { color: #991b1b; background: #fee2e2; }
+.row-actions { white-space: nowrap; }
+.empty-state { background: #fff; border-radius: 14px; padding: 32px; text-align: center; color: #64748b; }
 
 ion-avatar {
   background: #f1f5f9;

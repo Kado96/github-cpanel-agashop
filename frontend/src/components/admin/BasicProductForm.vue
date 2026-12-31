@@ -42,7 +42,7 @@
                     <div class="upload-buttons">
                       <ion-button class="upload-btn" @click="$refs.fileInput.click()" fill="solid" color="primary">
                         <ion-icon slot="start" :icon="imageOutline"></ion-icon>
-                        {{ (imagePreview || (product && product.image) || selectedMediaUrl) ? 'Changer' : 'Téléverser' }}
+                        {{ (imagePreview || (product && (product.image_url || product.image)) || selectedMediaUrl) ? 'Changer' : 'Téléverser' }}
                       </ion-button>
                       
                       <ion-button class="library-btn" @click="openMediaLibrary" fill="outline" color="secondary">
@@ -53,8 +53,8 @@
 
                     <div class="thumb" @click="selectedMediaUrl ? openMediaLibrary() : $refs.fileInput.click()">
                       <img
-                        v-if="imagePreview || selectedMediaUrl || (product && product.image)"
-                        :src="imagePreview || selectedMediaUrl || product.image"
+                        v-if="imagePreview || selectedMediaUrl || (product && (product.image_url || product.image))"
+                        :src="imagePreview || selectedMediaUrl || product.image_url || product.image"
                         alt="Aperçu"
                       />
                       <div v-else class="thumb-placeholder">
@@ -187,6 +187,9 @@
 <script>
 import {
   IonPage,
+  IonGrid,
+  IonRow,
+  IonCol,
   IonHeader,
   IonToolbar,
   IonTitle,
@@ -223,6 +226,9 @@ import MediaLibrary from '../common/MediaLibrary.vue';
 export default {
   components: {
     IonPage,
+    IonGrid,
+    IonRow,
+    IonCol,
     IonHeader,
     IonToolbar,
     IonTitle,
@@ -536,7 +542,7 @@ export default {
         if (result.role === 'confirm' && result.data) {
           const selected = result.data;
           this.formData.media = selected.id;
-          this.selectedMediaUrl = selected.file;
+          this.selectedMediaUrl = selected.file_url || selected.file;
           this.imageFile = null;
           this.imagePreview = null;
         }

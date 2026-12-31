@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Modes de paiement</span>
+            <span>{{ t('payments.subscriptionTitle') }}</span>
           </div>
         </ion-title>
       </ion-toolbar>
@@ -23,11 +23,11 @@
       <div v-if="shop && shop.subscription_plan === 'FREE'" class="trial-banner">
         <ion-card class="trial-card">
           <ion-card-content>
-            <h3>Mode Essai Gratuit</h3>
-            <p v-if="daysRemaining > 0">Il vous reste <span class="font-bold">{{ daysRemaining }} jours</span> d'essai.</p>
-            <p v-else-if="daysRemaining === 0">Dernier jour d'essai !</p>
-            <p v-else class="status-expired">Période d'essai expirée.</p>
-            <p class="trial-date">Fin prévue le : {{ formatDate(shop.trial_end_date) }}</p>
+            <h3>{{ t('payments.freeTrial') }}</h3>
+            <p v-if="daysRemaining > 0">{{ t('payments.daysRemainingPrefix') }} <span class="font-bold">{{ daysRemaining }} {{ t('payments.days') }}</span> {{ t('payments.daysRemainingSuffix') }}</p>
+            <p v-else-if="daysRemaining === 0">{{ t('payments.lastDay') }}</p>
+            <p v-else class="status-expired">{{ t('payments.trialExpired') }}</p>
+            <p class="trial-date">{{ t('payments.trialEndDate') }} {{ formatDate(shop.trial_end_date) }}</p>
           </ion-card-content>
         </ion-card>
       </div>
@@ -35,20 +35,26 @@
       <div class="premium-icon">
         <span class="no-ads-icon">ADS</span>
       </div>
-      <h1 class="premium-title">Premium</h1>
+      <h1 class="premium-title">{{ t('payments.premiumTitle') }}</h1>
       <p class="premium-description">
-        Profitez de toutes les fonctionnalités avancées de gestion et de statistiques. 
-        Choisissez un forfait pour continuer après votre période d'essai.
+        {{ t('payments.premiumDescription') }}
       </p>
-      <div class="subscription-buttons">
+      <div class="manual-activation-notice">
+        <h3>{{ t('payments.adminActivationTitle') }}</h3>
+        <p>
+          {{ t('payments.adminActivationText') }}
+        </p>
+      </div>
+      <!-- Les boutons de paiement seront réactivés uniquement après validation du fournisseur. -->
+      <div v-if="false" class="subscription-buttons">
         <ion-button expand="block" class="btn-monthly" @click="onMonthly">
-          Abonnement Mensuel : 20.000 BIF
+          {{ t('payments.monthlyPlan') }}
         </ion-button>
         <ion-button expand="block" class="btn-6months" @click="on6Months">
-          Abonnement 6 mois : 100.000 BIF
+          {{ t('payments.sixMonthsPlan') }}
         </ion-button>
         <ion-button expand="block" class="btn-annual" @click="onAnnual">
-          Abonnement Annuel : 180.000 BIF
+          {{ t('payments.annualPlan') }}
         </ion-button>
       </div>
     </ion-content>
@@ -74,6 +80,7 @@ import {
 import { arrowBackOutline } from 'ionicons/icons';
 import { shopsService } from '@/services/api/shops';
 import { axiosService } from '@/plugins/axios';
+import { formatMoney, translate } from '@/i18n';
 
 /**
  * Composant PaymentMethods
@@ -104,6 +111,9 @@ export default {
     await this.fetchShopInfo();
   },
   methods: {
+    t(key) {
+      return translate(key);
+    },
     async fetchShopInfo() {
       try {
         const activeShop = JSON.parse(localStorage.getItem('activeShop'));
@@ -135,14 +145,14 @@ export default {
     },
     async initiateLumiCash(plan, amount) {
       const alert = await alertController.create({
-        header: `Abonnement ${plan}`,
-        subHeader: `Montant : ${amount.toLocaleString('fr-FR')} BIF`,
-        message: 'Entrez votre numéro LumiCash Burundi pour effectuer le paiement :',
+        header: `${this.t('payments.subscriptionHeader')} ${plan}`,
+        subHeader: `${this.t('payments.amountLabel')} ${formatMoney(amount)}`,
+        message: this.t('payments.lumiCashPrompt'),
         inputs: [
           {
             name: 'phone',
             type: 'tel',
-            placeholder: 'Ex: 69000000 ou 79000000',
+            placeholder: this.t('payments.lumiCashPlaceholder'),
             attributes: {
               maxlength: 8
             }
@@ -150,15 +160,15 @@ export default {
         ],
         buttons: [
           {
-            text: 'Annuler',
+            text: this.t('payments.cancel'),
             role: 'cancel'
           },
           {
-            text: 'Payer avec LumiCash',
+            text: this.t('payments.payWithLumiCash'),
             handler: async (data) => {
               if (!data.phone || data.phone.length < 8) {
                 const toast = await toastController.create({
-                  message: 'Veuillez entrer un numéro LumiCash valide (8 chiffres).',
+                  message: this.t('payments.invalidLumiCash'),
                   duration: 3000,
                   color: 'warning'
                 });
@@ -185,30 +195,30 @@ export default {
         });
 
         const successAlert = await alertController.create({
-          header: 'Paiement Initié !',
-          message: response.data.message || `Une demande de confirmation LumiCash a été envoyée au ${phone}. Validez le paiement sur votre téléphone.`,
-          buttons: ['OK']
+          header: this.t('payments.paymentInitiated'),
+          message: response.data.message || `${this.t('payments.lumiCashSentPrefix')} ${phone}. ${this.t('payments.lumiCashSentSuffix')}`,
+          buttons: [this.t('payments.ok')]
         });
         await successAlert.present();
         await this.fetchShopInfo();
       } catch (error) {
         console.error("Erreur paiement LumiCash:", error);
         const errAlert = await alertController.create({
-          header: 'Échec du paiement',
-          message: error.response?.data?.error || "Impossible d'initier le paiement LumiCash.",
-          buttons: ['OK']
+          header: this.t('payments.paymentFailed'),
+          message: error.response?.data?.error || this.t('payments.paymentInitError'),
+          buttons: [this.t('payments.ok')]
         });
         await errAlert.present();
       }
     },
     onMonthly() {
-      this.initiateLumiCash('MONTHLY', 20000);
+      this.initiateLumiCash('MONTHLY', 15000);
     },
     on6Months() {
-      this.initiateLumiCash('6MONTHS', 100000);
+      this.initiateLumiCash('6MONTHS', 75000);
     },
     onAnnual() {
-      this.initiateLumiCash('ANNUAL', 180000);
+      this.initiateLumiCash('YEARLY', 140000);
     },
     goBack() {
       this.$router.push({ name: 'shop' });

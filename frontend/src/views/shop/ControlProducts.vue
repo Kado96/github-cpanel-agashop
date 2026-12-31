@@ -15,13 +15,16 @@
 
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Contrôles</span>
+            <span>{{ translate('controls.title') }}</span>
           </div>
         </ion-title>
 
        <ion-buttons slot="end">
          <ion-button @click="fetchProducts">
            <ion-icon color="light" size="large" :icon="refreshCircleOutline"></ion-icon>
+         </ion-button>
+         <ion-button @click="openControlHistory" :title="translate('controls.controlHistoryTitle')">
+           <ion-icon color="light" size="large" :icon="receiptOutline"></ion-icon>
          </ion-button>
          <ion-button @click="openControlFrequency">
            <ion-icon color="light" size="large" :icon="timer"></ion-icon>
@@ -33,14 +36,14 @@
  <ion-content>
     <ion-searchbar 
       v-model="searchTerm" 
-      placeholder="Rechercher un produit..." 
+      :placeholder="translate('controls.searchPlaceholder')" 
       animated="true"
       class="ion-padding-horizontal"
       style="--background: #f1f5f9; --border-radius: 12px; margin-top: 10px;"
     ></ion-searchbar>
 
    <ion-list-header v-if="filteredControlledProducts.length>0">
-     Déjà contrôlés ({{ filteredControlledProducts.length }})
+     {{ translate('controls.alreadyControlled') }} ({{ filteredControlledProducts.length }})
    </ion-list-header>
  
    <div class="scroll-container ion-margin" v-if="filteredControlledProducts.length>0">
@@ -71,7 +74,7 @@
      </div>
    </div>
 
-    <ion-list-header> Non controlés ({{ filteredUnControlledProducts.length }}) </ion-list-header>
+    <ion-list-header> {{ translate('controls.uncontrolled') }} ({{ filteredUnControlledProducts.length }}) </ion-list-header>
 
     <div class="ion-margin" v-if="filteredUnControlledProducts.length>0">
       <ion-item
@@ -86,21 +89,21 @@
         <ion-label>
           {{product.name}}
           <p class="art-cat">{{ getCategoryLabel(product) }}</p>
-          <p>Quantité : {{product?.quantity}}</p>
+          <p>{{ translate('controls.quantityLabel') }} {{product?.quantity}}</p>
             <p>
-              <ion-text color="primary">P.T : {{money(product?.sale_price*product.quantity)}} BIF</ion-text>
+              <ion-text color="primary">{{ translate('controls.totalPriceLabel') }} {{money(product?.sale_price*product.quantity)}}</ion-text>
             </p>
             <p>
-              <ion-text color="secondary">Bénéfice : {{
+              <ion-text color="secondary">{{ translate('controls.profitLabel') }} {{
                 money(
                 product?.sale_price*product.quantity-
                 product?.buy_price*product.quantity
                 )
-              }} BIF</ion-text>
+              }}</ion-text>
             </p>
         </ion-label>
         <ion-buttons slot="end">
-          <ion-button fill="clear" @click.stop="openSupplyHistory(product)" title="Historique des achats">
+          <ion-button fill="clear" @click.stop="openSupplyHistory(product)" :title="translate('controls.purchaseHistoryTitle')">
             <ion-icon color="primary" :icon="receiptOutline"></ion-icon>
           </ion-button>
           <ion-icon size="large" color="danger" :icon="close"></ion-icon>
@@ -108,7 +111,7 @@
       </ion-item>
     </div>
     <div v-else class="ion-padding ion-text-center">
-       <ion-text color="medium">Aucun produit trouvé</ion-text>
+       <ion-text color="medium">{{ translate('controls.noProductFound') }}</ion-text>
     </div>
 
  </ion-content>
@@ -144,6 +147,7 @@
    IonImg
    
  } from '@ionic/vue';
+ import { translate } from '../../i18n';
  
  import {
    cartOutline,
@@ -165,7 +169,7 @@
 import ControlProduct from '../../components/shop/ControlProduct.vue';
 import ControlFrequency from '../../components/shop/ControlFrequency.vue';
 import ProductSupplyHistory from '../../components/shop/ProductSupplyHistory.vue';
-import { productsService, categoriesService, subCategoriesService } from '../../services/api';
+import { productsService, categoriesService, subCategoriesService, shopsService } from '../../services/api';
 import globalMixins from '../../composables/mixins';
  
  /**
@@ -317,17 +321,37 @@ export default {
            const { data, role } = await modal.onWillDismiss();
            if (role === 'confirm') this.fetchProducts();
        },
+       translate,
+       async openControlHistory() {
+           if (!this.shopId) return;
+           try {
+               const response = await shopsService.getControlHistory(this.shopId, 80);
+               const items = response.data?.items || [];
+               const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
+               const rows = items.length
+                   ? items.map(item => `<tr><td>${escapeHtml(item.product_name)}</td><td>${escapeHtml(item.action)}</td><td>${item.quantity ?? 0}</td><td>${new Date(item.created_at).toLocaleDateString('fr-FR')}</td></tr>`).join('')
+                   : '<tr><td colspan="4">Aucun contrôle enregistré</td></tr>';
+               const alert = await alertController.create({
+                   header: this.translate('controls.controlHistoryTitle'),
+                   message: `<div style="max-height:60vh;overflow:auto"><table style="width:100%;text-align:left"><thead><tr><th>${this.translate('controls.productCol')}</th><th>${this.translate('controls.actionCol')}</th><th>${this.translate('controls.qtyCol')}</th><th>${this.translate('controls.dateCol')}</th></tr></thead><tbody>${rows}</tbody></table></div>`,
+                   buttons: ['Fermer']
+               });
+               await alert.present();
+           } catch (error) {
+               this.showTostMsg('Impossible de charger l’historique des contrôles.', 'danger', 2500);
+           }
+       },
        async confirmCancelControl(product) {
            const alert = await alertController.create({
-               header: 'Annuler le contrôle ?',
-               message: `Voulez-vous vraiment annuler le contrôle de "${product.name}" ? Le stock sera restauré et la vente associée sera supprimée.`,
+               header: this.translate('controls.cancelControlHeader'),
+               message: `${this.translate('controls.cancelControlMsgPrefix')}${product.name}${this.translate('controls.cancelControlMsgSuffix')}`,
                buttons: [
                    {
-                       text: 'Non',
+                       text: this.translate('controls.no'),
                        role: 'cancel'
                    },
                    {
-                       text: 'Oui, annuler',
+                       text: this.translate('controls.yesCancel'),
                        role: 'confirm',
                        handler: () => {
                            this.cancelControl(product);

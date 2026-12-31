@@ -14,30 +14,32 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Tableau de bord Agent</span>
+            <span>{{ t('agentHome.title') }}</span>
           </div>
         </ion-title>
+        <ion-buttons slot="end">
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
     <ion-content class="agent-content">
       <div class="welcome-section">
-        <h2>Espace Agent</h2>
-        <p>Gérez les boutiques et le catalogue</p>
+        <h2>{{ t('agentHome.welcome') }}</h2>
+        <p>{{ t('agentHome.subtitle') }}</p>
       </div>
 
       <ion-grid class="ion-no-padding ion-margin-horizontal">
         <ion-row>
-          <ion-col v-for="menu in visibleMenus" :key="menu.name" size="6" size-md="4" class="menu-col">
+          <ion-col v-for="menu in visibleMenus" :key="menu.key" size="6" size-md="4" class="menu-col">
             <div 
               class="menu-card" 
-              :class="{ 'logout-card': menu.name === 'Deconnexion' || menu.name === 'Déconnexion' }"
+              :class="{ 'logout-card': menu.key === 'logout' }"
               @click="goTo(menu)"
             >
-              <div class="icon-wrapper" :style="{ backgroundColor: (menu.name === 'Deconnexion' || menu.name === 'Déconnexion') ? '#fee2e2' : '#fff7ed' }">
-                <ion-icon :icon="menu.icon" :color="(menu.name === 'Deconnexion' || menu.name === 'Déconnexion') ? 'danger' : 'secondary'"></ion-icon>
+              <div class="icon-wrapper" :style="{ backgroundColor: menu.key === 'logout' ? '#fee2e2' : '#fff7ed' }">
+                <ion-icon :icon="menu.icon" :color="menu.key === 'logout' ? 'danger' : 'secondary'"></ion-icon>
               </div>
-              <span class="menu-label">{{ menu.name }}</span>
+              <span class="menu-label">{{ t(menu.labelKey) }}</span>
             </div>
           </ion-col>
         </ion-row>
@@ -68,6 +70,7 @@ import {
   logOut as logOutIcon,
   storefrontOutline
 } from 'ionicons/icons'
+import { translate } from '../../i18n'
 
 /**
  * Composant AgentHome
@@ -90,9 +93,9 @@ export default {
   data(){
     return{
       menus:[
-        {name:"Catalogue", route:"/admin/basic-products", icon:fastFoodOutline, color: "secondary"},
-        {name:"Boutiques", route:"/admin/shops", icon:storefrontOutline, color: "tertiary"},
-        {name:"Déconnexion", route:"/logout", icon:logOutIcon, color: "danger"},
+        {key: 'catalog', labelKey: 'agentHome.menus.catalog', route:"/admin/basic-products", icon:fastFoodOutline, color: "secondary"},
+        {key: 'shops', labelKey: 'agentHome.menus.shops', route:"/admin/shops", icon:storefrontOutline, color: "tertiary"},
+        {key: 'logout', labelKey: 'agentHome.menus.logout', route:"/logout", icon:logOutIcon, color: "danger"},
       ],
       home,
     }
@@ -124,21 +127,22 @@ export default {
   },
   ionViewWillEnter() {
     this.$store.commit('SET_HELP_CONTEXT', {
-      title: 'Espace Agent de Terrain',
-      description: 'Votre mission est d\'accompagner les commerçants. Vous gérez les boutiques de votre secteur et le catalogue de produits de référence.',
+      title: this.t('agentHome.helpTitle'),
+      description: this.t('agentHome.helpDescription'),
       elements: [
-        { type: 'Gestion', label: 'Boutiques', desc: 'Inscrivez de nouveaux commerçants ou modifiez les informations des boutiques existantes.' },
-        { type: 'Référence', label: 'Catalogue', desc: 'Consultez la liste des produits universels pour aider vos clients à démarrer.' }
+        { type: this.t('agentHome.helpEl1Type'), label: this.t('agentHome.menus.shops'), desc: this.t('agentHome.helpEl1Desc') },
+        { type: this.t('agentHome.helpEl2Type'), label: this.t('agentHome.menus.catalog'), desc: this.t('agentHome.helpEl2Desc') }
       ],
       faq: [
-        { question: 'Comment aider un nouveau client ?', answer: 'Créez sa boutique, puis aidez-le à ajouter ses premiers articles depuis le catalogue.' },
-        { question: 'Puis-je voir les bénéfices des clients ?', answer: 'Non, les données financières sont privées. Vous ne gérez que la structure et les accès.' }
+        { question: this.t('agentHome.helpFaq1Q'), answer: this.t('agentHome.helpFaq1A') },
+        { question: this.t('agentHome.helpFaq2Q'), answer: this.t('agentHome.helpFaq2A') }
       ]
     });
   },
   methods:{
+    t: translate,
     goTo(menu){
-      if(menu.name === "Déconnexion" || menu.name === "Deconnexion")
+      if(menu.key === 'logout')
         this.exit()
       else
         this.$router.push(menu.route)
@@ -146,12 +150,12 @@ export default {
     async exit() {
       const alert = await alertController
         .create({
-          header: 'Déconnexion',
-          message: 'Voulez-vous vous déconnecter ?',
+          header: this.t('agentHome.logoutHeader'),
+          message: this.t('agentHome.logoutMessage'),
           buttons: [
-            { text: 'Non', role: 'cancel' },
+            { text: this.t('common.no'), role: 'cancel' },
             {
-              text: 'Oui',
+              text: this.t('common.yes'),
               handler:()=>{
                 this.$store.state.user = null
                 localStorage.removeItem('user')

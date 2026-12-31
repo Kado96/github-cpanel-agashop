@@ -23,11 +23,11 @@
             <ion-list lines="none" class="popover-list">
               <ion-item :button="true" :detail="false" @click="openProfil" class="popover-item">
                 <ion-icon :icon="personOutline" slot="start" color="primary"></ion-icon>
-                <ion-label>Mon Profil</ion-label>
+                <ion-label>{{ t('home.myProfile') }}</ion-label>
               </ion-item>
               <ion-item :button="true" :detail="false" @click="logOut()" class="popover-item logout-item">
                 <ion-icon :icon="exitOutline" slot="start" color="danger"></ion-icon>
-                <ion-label>Déconnexion</ion-label>
+                <ion-label>{{ t('shop.logout') }}</ion-label>
               </ion-item>
             </ion-list>
           </ion-content>
@@ -39,7 +39,7 @@
       <!-- Hero Section -->
       <div class="hero-header">
         <div class="hero-text">
-          <span class="welcome-label">Bienvenue</span>
+          <span class="welcome-label">{{ t('home.welcome') }}</span>
           <h1 class="user-name">{{ $store.state.user?.first_name }} {{ $store.state.user?.last_name }}</h1>
           <p class="hero-date">{{ currentFormattedDate }}</p>
         </div>
@@ -55,11 +55,11 @@
       <div class="stats-ribbon ion-margin-horizontal">
         <div class="stat-pill">
           <span class="stat-value">{{ $store.state.shops.length }}</span>
-          <span class="stat-label">Boutiques</span>
+          <span class="stat-label">{{ t('home.shops') }}</span>
         </div>
         <div class="stat-pill">
           <span class="stat-value">{{ activeShopsCount }}</span>
-          <span class="stat-label">Actives</span>
+          <span class="stat-label">{{ t('home.active') }}</span>
         </div>
       </div>
 
@@ -67,7 +67,7 @@
       <div class="section-container">
         <div class="section-title-wrapper ion-padding-horizontal">
           <ion-icon :icon="businessOutline" class="section-title-icon"></ion-icon>
-          <span class="section-title">Mes Boutiques</span>
+          <span class="section-title">{{ t('home.myShops') }}</span>
           <div class="section-line"></div>
         </div>
 
@@ -78,10 +78,10 @@
             <ion-icon :icon="fastFoodOutline" class="main-empty-icon"></ion-icon>
             <div class="plus-sparkle">+</div>
           </div>
-          <h3>Aucune boutique</h3>
-          <p>Commencez par créer votre premier point de vente.</p>
+          <h3>{{ t('home.noShopTitle') }}</h3>
+          <p>{{ t('home.noShopSubtitle') }}</p>
           <ion-button fill="outline" color="secondary" shape="round" @click="createShop" class="empty-action-btn">
-            Créer ma Boutique
+            {{ t('home.createMyShop') }}
           </ion-button>
         </div>
 
@@ -95,7 +95,7 @@
                 <div class="card-header-actions">
                   <div class="card-badge" :class="shop.is_active ? 'badge-active' : 'badge-inactive'">
                     <ion-icon :icon="shop.is_active ? checkmarkCircleOutline : alertCircleOutline" class="badge-icon"></ion-icon>
-                    <span>{{ shop.is_active ? 'Actif' : 'En attente' }}</span>
+                    <span>{{ shop.is_active ? t('home.statusActive') : t('home.statusPending') }}</span>
                   </div>
                   
                   <ion-button fill="clear" color="medium" class="action-trigger" @click.stop="presentActionSheet(shop)">
@@ -119,7 +119,7 @@
 
                 <!-- Footer/Action -->
                 <div class="card-footer" :class="{ 'footer-inactive': !shop.is_active }">
-                  <span class="footer-text">{{ shop.is_active ? 'Gérer la boutique' : 'Options de gestion' }}</span>
+                  <span class="footer-text">{{ shop.is_active ? t('home.manageShop') : t('home.manageOptions') }}</span>
                   <ion-icon :icon="shop.is_active ? chevronForwardOutline : optionsOutline" class="footer-arrow"></ion-icon>
                 </div>
 
@@ -158,6 +158,7 @@ import {
 } from 'ionicons/icons'
 import ProfilPage from './ProfilPage.vue';
 import { shopsService } from '../services/api';
+import { translate, locale } from '../i18n';
 
 /**
  * Composant HomePage
@@ -185,13 +186,17 @@ export default {
     },
     currentFormattedDate() {
       const options = { weekday: 'long', day: 'numeric', month: 'long' };
-      return new Intl.DateTimeFormat('fr-FR', options).format(new Date());
+      const dateLocale = locale.value === 'en' ? 'en-US' : 'fr-FR';
+      return new Intl.DateTimeFormat(dateLocale, options).format(new Date());
     }
   },
   mounted(){
     this.fetchShops();
   },
   methods:{
+    t(key) {
+      return translate(key);
+    },
     getIconBg(id) {
       const colors = ['#e3f2fd', '#f3e5f5', '#e8f5e9', '#fff3e0', '#fce4ec'];
       return colors[id % colors.length];
@@ -215,12 +220,12 @@ export default {
     async presentActionSheet(shop) {
       const buttons = [
         {
-          text: 'Modifier',
+          text: this.t('home.edit'),
           icon: createOutline,
           handler: () => { this.openEditShop(shop); }
         },
         {
-          text: 'Supprimer',
+          text: this.t('home.delete'),
           role: 'destructive',
           icon: trashOutline,
           handler: () => { this.confirmDelete(shop); }
@@ -230,24 +235,24 @@ export default {
       // Ajouter l'option "Entrer" même si inactif pour répondre à "activer tous les boutons"
       if (!shop.is_active) {
         buttons.unshift({
-          text: 'Entrer (Aperçu)',
+          text: this.t('home.enterPreview'),
           icon: chevronForwardOutline,
           handler: () => { 
-            this.showTostMsg("Mode Aperçu : Certaines fonctionnalités peuvent être limitées.", "warning", 3000);
+            this.showTostMsg(this.t('home.previewWarning'), "warning", 3000);
             this.goToShop(shop); 
           }
         });
       }
 
       buttons.push({
-        text: 'Annuler',
+        text: this.t('home.cancel'),
         role: 'cancel',
         icon: close
       });
 
       const actionSheet = await actionSheetController.create({
         header: shop.name,
-        subHeader: 'Gestion de boutique',
+        subHeader: this.t('home.shopManagement'),
         cssClass: 'custom-action-sheet',
         buttons: buttons
       });
@@ -282,12 +287,12 @@ export default {
     },
     async confirmDelete(shop) {
       const alert = await alertController.create({
-        header: 'Supprimer la boutique ?',
-        message: `Voulez-vous vraiment supprimer "${shop.name}" ? Cette action est irréversible.`,
+        header: this.t('home.deleteConfirmHeader'),
+        message: `${this.t('home.deleteConfirmPrefix')} "${shop.name}" ? ${this.t('home.deleteConfirmSuffix')}`,
         buttons: [
-          { text: 'Annuler', role: 'cancel' },
+          { text: this.t('home.cancel'), role: 'cancel' },
           {
-            text: 'Supprimer',
+            text: this.t('home.delete'),
             role: 'destructive',
             handler: () => { this.deleteShop(shop); }
           }
@@ -298,7 +303,7 @@ export default {
     deleteShop(shop) {
       shopsService.deleteShop(shop.id)
         .then(() => {
-          this.showTostMsg("Boutique supprimée avec succès.", "success", 3000);
+          this.showTostMsg(this.t('home.deleteSuccess'), "success", 3000);
           this.fetchShops();
         })
         .catch(err => this.errorOrRefresh(err, () => this.deleteShop(shop)));

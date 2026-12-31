@@ -1,6 +1,7 @@
 *.pyc
 *.pyd
-????_*.py
+!api/shops/migrations/0026_*.py
+!api/accounts/migrations/0006_*.py
 *.sqlite3*
 *.png
 *.jpeg

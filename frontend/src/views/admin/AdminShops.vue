@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Gestion Boutiques</span>
+            <span>{{ t('adminShops.title') }}</span>
           </div>
         </ion-title>
 
@@ -32,7 +32,7 @@
       <ion-toolbar color="primary" class="search-toolbar">
         <ion-searchbar
           v-model="searchKeyword"
-          placeholder="Rechercher une boutique, propriétaire ou agent..."
+          :placeholder="t('adminShops.searchPlaceholder')"
           class="custom-searchbar"
           animated
           @ionClear="searchKeyword = ''"
@@ -41,71 +41,31 @@
     </ion-header>
   
     <ion-content>
-      <ion-list class="ion-margin">
-        <ion-list-header>
-          <ion-label>{{ isAgent ? 'Mes boutiques' : 'Liste des boutiques' }}</ion-label>
-        </ion-list-header>
-
-        <ion-item-sliding v-for="shop in filteredShops" :key="shop.id">
-          <ion-item-options side="start">
-            <ion-item-option @click="editShop(shop)" color="primary">
-              <ion-icon size="large" slot="top" :icon="createOutline"></ion-icon>
-              Modifier
-            </ion-item-option>
-            <ion-item-option @click="confirmDelete(shop)" color="danger">
-              <ion-icon size="large" slot="top" :icon="trashOutline"></ion-icon>
-              Supprimer
-            </ion-item-option>
-          </ion-item-options>
-
-          <ion-item button detail @click="openShopActions(shop)">
-            <ion-avatar slot="start">
-              <ion-icon :icon="storefrontOutline" size="large"></ion-icon>
-            </ion-avatar>
-            <ion-label>
-              <h2>{{ shop.name }}</h2>
-              <p v-if="shop.owner">
-                Propriétaire : {{ shop.owner.user?.username || shop.owner.user?.email }}
-                <br v-if="shop.agent">
-                <span v-if="shop.agent">Agent : {{ shop.agent.user?.username || shop.agent.user?.email }}</span>
-              </p>
-              <p>
-                <ion-badge :color="shop.is_active ? 'success' : 'danger'">
-                  {{ shop.is_active ? 'Active' : 'Inactive' }}
-                </ion-badge>
-                <ion-badge color="tertiary" v-if="shop.subscription_plan">
-                  {{ shop.subscription_plan === 'FREE' ? 'Essai' : shop.subscription_plan }}
-                </ion-badge>
-              </p>
-            </ion-label>
-          </ion-item>
-
-          <ion-item-options side="end">
-            <ion-item-option @click="editShop(shop)" color="primary">
-              <ion-icon size="large" slot="top" :icon="createOutline"></ion-icon>
-              Modifier
-            </ion-item-option>
-            <ion-item-option v-if="shop.owner" @click="promptManualOwnerPassword(shop)" color="secondary">
-              <ion-icon size="large" slot="top" :icon="refreshCircleOutline"></ion-icon>
-              Mot de passe
-            </ion-item-option>
-            <ion-item-option @click="viewShopDetails(shop)" color="medium">
-              <ion-icon size="large" slot="top" :icon="eyeOutline"></ion-icon>
-              Détails
-            </ion-item-option>
-            <ion-item-option @click="confirmDelete(shop)" color="danger">
-              <ion-icon size="large" slot="top" :icon="trashOutline"></ion-icon>
-              Supprimer
-            </ion-item-option>
-          </ion-item-options>
-        </ion-item-sliding>
-
-        <ion-item v-if="filteredShops.length === 0 && !loading">
-          <ion-label>
-            <p>{{ isAgent ? 'Vous n\'avez pas encore de boutique. Créez-en une avec le bouton +.' : 'Aucune boutique. Utilisez le bouton Ajouter pour en créer une.' }}</p>
-          </ion-label>
-        </ion-item>
-      </ion-list>
+      <div class="admin-table-shell">
+        <div class="table-summary">
+          <div><strong>{{ filteredShops.length }}</strong><span>{{ isAgent ? t('adminShops.myShops') : t('adminShops.shops') }}</span></div>
+          <div><strong>{{ activeShopsCount }}</strong><span>{{ t('adminShops.activePlural') }}</span></div>
+          <div><strong>{{ shopsWithoutAgent }}</strong><span>{{ t('adminShops.withoutAgent') }}</span></div>
+          <div class="summary-alert"><strong>{{ controlSummaryCounts.overdue || 0 }}</strong><span>{{ t('adminShops.overdueControls') }}</span></div>
+        </div>
+        <div class="responsive-table" v-if="filteredShops.length">
+          <table class="admin-table">
+            <thead><tr><th>{{ t('adminShops.colShop') }}</th><th>{{ t('adminShops.colOwner') }}</th><th>{{ t('adminShops.colAgent') }}</th><th>{{ t('adminShops.colPlan') }}</th><th>{{ t('adminShops.colControl') }}</th><th>{{ t('adminShops.colStatus') }}</th><th>{{ t('adminShops.colActions') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="shop in filteredShops" :key="shop.id" @click="openShopActions(shop)">
+                <td><strong>{{ shop.name }}</strong><small>{{ shop.province || t('adminShops.noProvince') }}{{ shop.commune ? ` · ${shop.commune}` : '' }}</small></td>
+                <td>{{ shop.owner?.user?.username || shop.owner?.user?.email || t('adminShops.notProvided') }}</td>
+                <td>{{ shop.agent?.user?.username || shop.agent?.user?.email || t('adminShops.none') }}</td>
+                <td>{{ shop.subscription_plan === 'FREE' ? t('adminShops.trial') : (shop.subscription_plan || t('adminShops.undefined')) }}</td>
+                <td><span class="control-pill" :class="controlClass(shop.id)" @click.stop="viewControlDetails(shop)">{{ controlStatus(shop.id) }}</span></td>
+                <td><span class="status-pill" :class="shop.is_active ? 'is-active' : 'is-inactive'">{{ shop.is_active ? t('adminShops.active') : t('adminShops.inactive') }}</span></td>
+                <td class="row-actions"><ion-button size="small" fill="clear" @click.stop="editShop(shop)">{{ t('common.edit') }}</ion-button><ion-button size="small" color="danger" fill="clear" @click.stop="confirmDelete(shop)">{{ t('common.delete') }}</ion-button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="empty-state" v-else-if="!loading">{{ isAgent ? t('adminShops.noAssignedShops') : t('adminShops.noShopsFound') }}</div>
+      </div>
     </ion-content>
 
     <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="ion-margin shop-fab">
@@ -117,6 +77,7 @@
 </template>
 
 <script>
+import { translate } from '../../i18n';
 import {
   IonHeader,
   IonPage,
@@ -163,7 +124,7 @@ import { shopsService, usersService } from '../../services/api';
 import { accountsService } from '../../services/api/accounts';
 import { defineAsyncComponent } from 'vue';
 import mixins from '../../composables/mixins';
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 
 const ShopForm = defineAsyncComponent(() => import('../../components/admin/ShopForm.vue'));
@@ -210,12 +171,20 @@ export default {
       keyOutline,
       logInOutline,
       shops: [],
+      controlSummary: [],
+      controlSummaryCounts: {},
       loading: false,
       searchKeyword: '',
       downloadOutline
     }
   },
   computed: {
+    activeShopsCount() {
+      return (this.filteredShops || []).filter(shop => shop.is_active !== false).length;
+    },
+    shopsWithoutAgent() {
+      return (this.filteredShops || []).filter(shop => !shop.agent).length;
+    },
     isAgent() {
       const user = this.$store.state.user;
       const groups = user?.groups || [];
@@ -293,6 +262,7 @@ export default {
     this.$store.commit('SET_HELP_CONTEXT', null);
   },
   methods: {
+    t: translate,
     goHome() {
       const user = this.$store.state.user;
       const groups = user?.groups || [];
@@ -319,6 +289,7 @@ export default {
             return fetchPage(data.next);
           }
           this.shops = all;
+          this.fetchControlSummary();
           this.loading = false;
         } catch (err) {
           this.loading = false;
@@ -326,6 +297,50 @@ export default {
         }
       };
       return fetchPage();
+    },
+    async fetchControlSummary() {
+      try {
+        const response = await shopsService.getControlSummary();
+        this.controlSummary = response.data?.items || [];
+        this.controlSummaryCounts = response.data?.counts || {};
+      } catch (error) {
+        console.warn('[AdminShops] résumé des contrôles indisponible', error);
+        this.controlSummary = [];
+        this.controlSummaryCounts = {};
+      }
+    },
+    controlFor(shopId) {
+      return this.controlSummary.find(item => item.shop_id === shopId) || null;
+    },
+    controlStatus(shopId) {
+      return this.controlFor(shopId)?.status || '—';
+    },
+    controlClass(shopId) {
+      const status = this.controlStatus(shopId);
+      return {
+        'control-overdue': status === 'EN RETARD',
+        'control-soon': status === 'H-1' || status === 'J-1',
+        'control-ok': status === 'À JOUR',
+        'control-missing': status === 'NON CONFIGURÉ'
+      };
+    },
+    async viewControlDetails(shop) {
+      try {
+        const response = await shopsService.getControlDetails(shop.id);
+        const items = response.data?.items || [];
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
+        const lines = items.length
+          ? items.map(item => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.status)}</td><td>${item.quantity ?? 0}</td></tr>`).join('')
+          : '<tr><td colspan="3">Aucun produit dans cette boutique</td></tr>';
+        const alert = await alertController.create({
+          header: `Contrôles — ${shop.name}`,
+          message: `<div style="max-height:55vh;overflow:auto"><table style="width:100%;text-align:left"><thead><tr><th>Produit</th><th>État</th><th>Stock</th></tr></thead><tbody>${lines}</tbody></table></div>`,
+          buttons: ['Fermer']
+        });
+        await alert.present();
+      } catch (error) {
+        this.showTostMsg('Impossible de charger le détail des contrôles.', 'danger', 2500);
+      }
     },
     async openCreateModal() {
       this.blurActiveElement();
@@ -356,7 +371,14 @@ export default {
     async viewShopDetails(shop) {
       const pad = (label, width = 16) => label.padEnd(width, ' ');
       const val = (v) => (v != null && String(v).trim() !== '') ? String(v).trim() : 'N/A';
-      
+      let stats = {};
+      try {
+        const response = await shopsService.getShopStats(shop.id);
+        stats = response.data || {};
+      } catch (error) {
+        console.warn('[AdminShops] statistiques indisponibles', error);
+      }
+
       const user = shop.owner?.user || {};
       const username = val(user.username);
       const email = val(user.email);
@@ -375,7 +397,15 @@ export default {
         `${pad('Statut')} : ${shop.is_active ? 'Active' : 'Inactive'}`,
         `${pad('Plan')} : ${shop.subscription_plan || 'N/A'}`,
         `${pad('Début Essai')} : ${val(shop.trial_start_date?.split('T')[0])}`,
-        `${pad('Fin Essai')} : ${val(shop.trial_end_date?.split('T')[0])}`
+        `${pad('Fin Essai')} : ${val(shop.trial_end_date?.split('T')[0])}`,
+        `----------------`,
+        `STATISTIQUES :`,
+        `${pad('Chiffre affaires')} : ${this.number(stats.sales?.total_amount)} FBU`,
+        `${pad('Bénéfice')} : ${this.number(stats.total_profit || stats.b_sales)} FBU`,
+        `${pad('Dépenses')} : ${this.number(stats.total_expenses)} FBU`,
+        `${pad('Stock restant')} : ${this.number(stats.stock_volume, { maximumFractionDigits: 0 })}`,
+        `${pad('Articles actifs')} : ${Number(stats.active_articles || 0)}`,
+        `${pad('Stock critique')} : ${Number(stats.critical_articles || 0)}`
       ];
       const alert = await alertController.create({
         header: shop.name,
@@ -390,6 +420,11 @@ export default {
           text: 'Modifier',
           icon: createOutline,
           handler: () => this.editShop(shop)
+        },
+        {
+          text: 'Voir les statistiques',
+          icon: eyeOutline,
+          handler: () => this.viewShopDetails(shop)
         }
       ];
 
@@ -602,6 +637,7 @@ export default {
         });
     },
     async exportToExcel() {
+      const XLSX = await getXlsx();
       if (!this.filteredShops || this.filteredShops.length === 0) {
         this.showTostMsg("Aucune boutique à exporter.", "warning", 3000);
         return;
@@ -633,6 +669,31 @@ export default {
 ion-content {
   --background: #f8fafc;
 }
+
+.admin-table-shell { padding: 18px; }
+.table-summary { display: flex; gap: 12px; margin-bottom: 14px; }
+.table-summary > div { flex: 1; background: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 3px 12px rgba(15, 23, 42, .06); }
+.table-summary strong, .table-summary span { display: block; }
+.table-summary strong { font-size: 1.25rem; color: var(--ion-color-primary); }
+.table-summary span { color: #64748b; font-size: .78rem; }
+.responsive-table { overflow-x: auto; background: #fff; border-radius: 16px; box-shadow: 0 4px 18px rgba(15, 23, 42, .07); }
+.admin-table { width: 100%; border-collapse: collapse; min-width: 940px; }
+.admin-table th, .admin-table td { padding: 14px 16px; text-align: left; border-bottom: 1px solid #eef2f7; }
+.admin-table th { background: #f8fafc; color: #475569; font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; }
+.admin-table tbody tr { cursor: pointer; transition: background .18s ease, transform .18s ease; }
+.admin-table tbody tr:hover { background: #fff7ed; transform: translateX(2px); }
+.admin-table td small { display: block; color: #64748b; margin-top: 3px; }
+.status-pill { display: inline-flex; border-radius: 999px; padding: 4px 9px; font-size: .72rem; font-weight: 700; }
+.is-active { color: #166534; background: #dcfce7; }
+.is-inactive { color: #991b1b; background: #fee2e2; }
+.control-pill { display: inline-flex; border-radius: 999px; padding: 4px 9px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.control-overdue { color: #b91c1c; background: #fee2e2; }
+.control-soon { color: #92400e; background: #fef3c7; }
+.control-ok { color: #166534; background: #dcfce7; }
+.control-missing { color: #4b5563; background: #e5e7eb; }
+.summary-alert strong { color: #b91c1c; }
+.row-actions { white-space: nowrap; }
+.empty-state { background: #fff; border-radius: 14px; padding: 32px; text-align: center; color: #64748b; }
 
 .bottom-bar {
   --border-width: 0;

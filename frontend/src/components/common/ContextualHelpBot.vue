@@ -23,8 +23,8 @@
               <ion-icon :icon="personCircleOutline"></ion-icon>
             </div>
             <div class="header-text">
-              <h3>Assistant AgaShop</h3>
-              <span class="status-dot"></span> <span class="status-text">En ligne</span>
+              <h3>{{ t('helpBot.title') }}</h3>
+              <span class="status-dot"></span> <span class="status-text">{{ t('helpBot.online') }}</span>
             </div>
           </div>
           <button class="close-btn" @click="toggleChat">
@@ -37,23 +37,31 @@
         <div class="chat-body" ref="chatBody">
           <!-- Initial Welcome -->
           <div class="message bot-message">
-            <p>Bonjour ! 👋 Je suis votre assistant personnel. J'ai préparé pour vous un guide complet de cet écran ci-dessous.</p>
+            <p>{{ t('helpBot.welcomeMessage') }}</p>
           </div>
 
           <!-- Dynamic Conversation (Contains the auto-manual and follow-ups) -->
-          <div v-for="(msg, index) in messages" :key="index" :class="['message', msg.isUser ? 'user-message' : 'bot-message']">
+          <div v-for="(msg, index) in messages" :key="index" :ref="el => setMessageElement(el, index)" :class="['message', msg.isUser ? 'user-message' : 'bot-message']">
             <p>{{ msg.text }}</p>
           </div>
 
           <!-- Persistent Guide (Restored) -->
-          <div v-if="pageContext && pageContext.elements && pageContext.elements.length > 0" class="message bot-message help-guide" style="margin-top: 10px;">
-             <p style="margin-bottom:6px; color:#666; font-size:11px; text-transform:uppercase; font-weight:700;">Accès rapide aux détails :</p>
+          <div v-if="showRawContext && pageContext && pageContext.elements && pageContext.elements.length > 0" class="message bot-message help-guide" style="margin-top: 10px;">
+             <p style="margin-bottom:6px; color:#666; font-size:11px; text-transform:uppercase; font-weight:700;">{{ t('helpBot.quickAccess') }}</p>
              <ul class="help-list">
                 <li v-for="(el, idx) in pageContext.elements" :key="idx" class="help-item" @click="askAbout(el)">
                     <span class="help-badge">{{ el.type }}</span> <span class="font-bold">{{ el.label }}</span>
                 </li>
              </ul>
-             <p style="font-size:11px; color:#666; margin-top:8px; font-style:italic;">Cliquez sur un bouton pour avoir son explication complète.</p>
+             <p style="font-size:11px; color:#666; margin-top:8px; font-style:italic;">{{ t('helpBot.clickButtonHint') }}</p>
+          </div>
+
+          <div v-if="!hasConversation && roleQuestionLibrary.length" class="message bot-message help-guide role-question-library">
+            <p style="margin-bottom:6px; color:#666; font-size:11px; text-transform:uppercase; font-weight:700;">{{ t('helpBot.roleQuestionsTitle') }}</p>
+            <div v-for="group in roleQuestionLibrary" :key="group.category" class="question-group">
+              <div class="question-category">{{ group.category }}</div>
+              <button v-for="question in group.questions" :key="question" class="question-chip" @click="askQuestion(question)">{{ question }}</button>
+            </div>
           </div>
           
           <div v-if="isTyping" class="message bot-message typing-indicator">
@@ -69,7 +77,7 @@
             type="text" 
             v-model="userQuery" 
             @keyup.enter="sendMessage" 
-            placeholder="Posez une question supplémentaire..."
+            :placeholder="t('helpBot.inputPlaceholder')"
           />
           <button class="send-btn" @click="sendMessage" :disabled="!userQuery.trim()">
             <ion-icon :icon="sendOutline"></ion-icon>
@@ -83,6 +91,8 @@
 <script>
 import { IonIcon, IonRippleEffect } from '@ionic/vue';
 import { helpCircleOutline, closeOutline, personCircleOutline, sendOutline } from 'ionicons/icons';
+import { axiosService } from '../../plugins/axios';
+import { locale, translate } from '../../i18n';
 
 /**
  * Composant ContextualHelpBot
@@ -101,17 +111,27 @@ export default {
       visible: true,
       userQuery: '',
       messages: [],
+      messageElements: [],
       isTyping: false
     };
   },
   computed: {
+    currentLocale() {
+      return locale.value;
+    },
+    hasConversation() {
+      return this.messages.some(message => message.isUser);
+    },
+    showRawContext() {
+      return locale.value === 'fr';
+    },
     helpContext() {
       return this.$store.state.helpContext;
     },
     pageContext() {
       return this.helpContext || {
-        title: 'Accueil',
-        description: 'Bienvenue sur AgaShop. Naviguez pour explorer votre espace de gestion.'
+        title: this.t('helpBot.defaultTitle'),
+        description: this.t('helpBot.defaultDescription')
       };
     },
     hasPageFab() {
@@ -123,9 +143,32 @@ export default {
       ];
       const currentRoute = this.$route.name;
       return fabRoutes.includes(currentRoute) || (this.pageContext && this.pageContext.elements && this.pageContext.elements.some(el => el.type === 'Bouton (+)' || el.desc.includes('Flottant')));
+    },
+    roleQuestionLibrary() {
+      const user = this.$store.state.user || {};
+      const groups = (user.groups || []).map(group => (typeof group === 'string' ? group : group.name) || '').map(name => name.toLowerCase());
+      const isSuper = !!user.is_superuser || groups.includes('superuser');
+      const isAdmin = isSuper || groups.includes('admin');
+      const isAgent = groups.includes('agent');
+      const common = [
+        { category: this.t('helpBot.catUsage'), questions: [this.t('helpBot.qRecordSale'), this.t('helpBot.qRecordPurchase'), this.t('helpBot.qFixStock')] },
+        { category: this.t('helpBot.catFinance'), questions: [this.t('helpBot.qTurnover'), this.t('helpBot.qCalcProfit'), this.t('helpBot.qProfitDrop')] }
+      ];
+      const groupsForRole = [...common];
+      if (isAgent) groupsForRole.push({ category: this.t('helpBot.catField'), questions: [this.t('helpBot.qAgentShops'), this.t('helpBot.qDoControl'), this.t('helpBot.qShopIntervention')] });
+      if (!isAgent && !isAdmin) groupsForRole.push({ category: this.t('helpBot.catMyShop'), questions: [this.t('helpBot.qCriticalStock'), this.t('helpBot.qRestock'), this.t('helpBot.qImproveSales')] });
+      if (isAdmin) groupsForRole.push({ category: this.t('helpBot.catAdmin'), questions: [this.t('helpBot.qTopAgents'), this.t('helpBot.qAlertShops'), this.t('helpBot.qDailyReport')] });
+      if (isSuper) groupsForRole.push({ category: this.t('helpBot.catSupervision'), questions: [this.t('helpBot.qProfitableShops'), this.t('helpBot.qInactiveUsers'), this.t('helpBot.qManagePermissions')] });
+      return groupsForRole;
     }
   },
   watch: {
+    currentLocale() {
+      // Les anciens messages peuvent avoir été générés dans une autre langue.
+      // On les reconstruit immédiatement pour éviter tout mélange français /
+      // anglais / kirundi après un changement de langue.
+      this.initContextualGuide();
+    },
     helpContext: {
       immediate: true,
       handler(newVal, oldVal) {
@@ -136,29 +179,35 @@ export default {
     }
   },
   methods: {
+    t: translate,
+    localizedContextText(value, fallbackKey) {
+      return locale.value === 'fr' ? value : this.t(fallbackKey);
+    },
     initContextualGuide() {
       const ctx = this.pageContext;
       this.messages = [];
+      this.messageElements = [];
+      const contextTitle = locale.value === 'fr' ? ctx.title : this.t('helpBot.currentScreen');
       
       // On génère immédiatement le guide de référence complet
-      let fullGuide = `Bienvenue ! Je vais vous présenter l'écran "${ctx.title}" en détail pour que vous puissiez l'utiliser immédiatement.\n\n`;
-      fullGuide += `CE QUE VOUS DEVEZ SAVOIR :\n${ctx.description}\n\n`;
+      let fullGuide = `${this.t('helpBot.guideIntroPrefix')} "${contextTitle}" ${this.t('helpBot.guideIntroSuffix')}\n\n`;
+      fullGuide += `${this.t('helpBot.guideWhatToKnow')}\n${this.localizedContextText(ctx.description, 'helpBot.contextGenericDescription')}\n\n`;
       
-      if (ctx.elements && ctx.elements.length > 0) {
-          fullGuide += `LES FONCTIONNALITÉS CLÉS :\n`;
+      if (locale.value === 'fr' && ctx.elements && ctx.elements.length > 0) {
+          fullGuide += `${this.t('helpBot.guideKeyFeatures')}\n`;
           ctx.elements.forEach(el => {
               fullGuide += `\n• ${el.label} : ${el.desc}`;
           });
       }
       
-      if (ctx.faq && ctx.faq.length > 0) {
-          fullGuide += `\n\nASTUCES ET SOLUTIONS :\n`;
+      if (locale.value === 'fr' && ctx.faq && ctx.faq.length > 0) {
+          fullGuide += `\n\n${this.t('helpBot.guideTips')}\n`;
           ctx.faq.forEach(f => {
               fullGuide += `\n- ${f.question} : ${f.answer}`;
           });
       }
 
-      fullGuide += `\n\nVous avez maintenant toutes les clés en main. Si vous avez besoin d'un éclaircissement sur un point précis, cliquez sur les badges ci-dessous ou écrivez-moi !`;
+      fullGuide += `\n\n${this.t('helpBot.guideOutro')}`;
       
       this.messages.push({ text: fullGuide, isUser: false });
     },
@@ -176,27 +225,40 @@ export default {
       const scrollLogic = () => {
         const el = this.$refs.chatBody;
         if (el) {
-          const messages = el.querySelectorAll('.message:not(.typing-indicator)');
-          if (messages.length > 0) {
-            // Pour afficher l'interaction complète (User + Bot) comme sur la photo :
-            // On cible l'avant-dernier message (celui de l'utilisateur) s'il existe.
-            const targetIndex = messages.length >= 2 ? messages.length - 2 : messages.length - 1;
-            const targetMsg = messages[targetIndex];
-            
+          const lastIndex = this.messages.length - 1;
+          const lastMessage = this.messages[lastIndex];
+          // Quand une réponse vient d'arriver, cadrer la question juste au-
+          // dessus permet de voir la question et sa réponse dans le même écran.
+          const targetIndex = !lastMessage?.isUser && lastIndex > 0 && this.messages[lastIndex - 1]?.isUser
+            ? lastIndex - 1
+            : lastIndex;
+          const targetMsg = this.messageElements[targetIndex];
+          if (targetMsg) {
             targetMsg.scrollIntoView({
               behavior: 'smooth',
               block: 'start'
             });
+            el.scrollTop = Math.max(0, targetMsg.offsetTop - 8);
+            setTimeout(() => {
+              el.scrollTop = Math.max(0, targetMsg.offsetTop - 8);
+            }, 80);
           }
         }
       };
       this.$nextTick(scrollLogic);
       setTimeout(scrollLogic, 50);
     },
+    setMessageElement(element, index) {
+      if (element) this.messageElements[index] = element;
+    },
     askAbout(element) {
         // Trigger a deep dive for the specific element
-        this.userQuery = `Explique-moi tout sur "${element.label}"`;
+        this.userQuery = `${this.t('helpBot.askAboutPrefix')} "${element.label}"`;
         this.sendMessage();
+    },
+    askQuestion(question) {
+      this.userQuery = question;
+      this.sendMessage();
     },
     sendMessage() {
       if (!this.userQuery || !this.userQuery.trim()) return;
@@ -212,8 +274,8 @@ export default {
       this.isTyping = true;
 
       // Simulate AI response with a more "thinking" delay
-      setTimeout(() => {
-        const response = this.getAnswerFor(query);
+      setTimeout(async () => {
+        const response = await this.getAnswerFor(query);
         this.messages.push({ text: response, isUser: false });
         this.isTyping = false;
         this.$nextTick(() => {
@@ -221,76 +283,122 @@ export default {
         });
       }, 1000);
     },
-    getAnswerFor(query) {
+    async getAnswerFor(query) {
       const lowerQ = query.toLowerCase().trim();
       const ctx = this.pageContext;
+
+      // Réponses opérationnelles préparées : elles expliquent l'action
+      // demandée au lieu de répondre par erreur avec les statistiques.
+      if (['enregistrer une vente', 'record a sale', 'nagurishije', 'nagurishije gute', 'nandika gute ivyo nagurishije'].some(term => lowerQ.includes(term))) {
+        return this.t('helpBot.answerRecordSale');
+      }
+      if (['enregistrer un achat', 'record a purchase', 'naguze', 'nandika gute ivyo naguze'].some(term => lowerQ.includes(term))) {
+        return this.t('helpBot.answerRecordPurchase');
+      }
+      if (['corriger le stock', 'fix stock', 'nkosora gute', 'igenzura'].some(term => lowerQ.includes(term))) {
+        return this.t('helpBot.answerFixStock');
+      }
+      if (['comment calculer mon bénéfice', 'how is my profit calculated', 'inyungu iharurwa', 'benefice', 'bénéfice'].some(term => lowerQ.includes(term))) {
+        const live = await this.getLiveShopAnswer(lowerQ);
+        return `${this.t('helpBot.answerProfitFormula')}\n\n${live}`;
+      }
+      if (['pourquoi mon bénéfice a diminué', 'why did my profit decrease', 'kubera iki inyungu yagabanutse'].some(term => lowerQ.includes(term))) {
+        const live = await this.getLiveShopAnswer(lowerQ);
+        return `${this.t('helpBot.answerProfitDrop')}\n\n${live}`;
+      }
+      const preparedAnswers = [
+        [['quelles boutiques me sont affectées', 'which shops are assigned', 'ayahe maduka nshinzwe'], 'answerAgentShops'],
+        [['quelle boutique nécessite mon intervention', 'which shop needs my intervention', 'irih duka rikeneye'], 'answerShopIntervention'],
+        [['quels produits sont en stock critique', 'which products are in critical stock', 'ibidandazwa bigiye guhera'], 'answerCriticalStock'],
+        [['quels produits dois-je réapprovisionner', 'which products should i restock', 'ibicuruzwa nkwiye kurangura'], 'answerRestock'],
+        [['quels sont les meilleurs agents', 'top agents', 'bakozi beza'], 'answerTopAgents'],
+        [['quelles boutiques sont en alerte', 'quelles boutiques ont des alertes', 'shops are in alert', 'which shops have alerts', 'maduka ari mu ngorane', 'ni ayahe maduka afise ibibazo'], 'answerAlertShops'],
+        [['comment voir le rapport quotidien', 'daily report', 'raporo y’umusi'], 'answerDailyReport'],
+        [['comment gérer les permissions', 'manage permissions', 'gucungera uburenganzira'], 'answerManagePermissions']
+      ];
+      for (const [terms, answerKey] of preparedAnswers) {
+        if (terms.some(term => lowerQ.includes(term))) {
+          if (answerKey === 'answerAlertShops') return this.getAdminAlertsAnswer();
+          return this.t(`helpBot.${answerKey}`);
+        }
+      }
+
+      if (lowerQ.includes('prévoir') || lowerQ.includes('prevoir') || lowerQ.includes('prévision') || lowerQ.includes('prevision') || lowerQ.includes('rupture')) {
+        const forecastAnswer = await this.getForecastAnswer();
+        if (forecastAnswer) return forecastAnswer;
+      }
+      if (['chiffre', 'bénéfice', 'benefice', 'profit', 'perte', 'stock', 'statistique', 'stats', 'vente', 'achat', 'amafaranga', 'inyungu', 'ibicuruzwa', 'ububiko', 'ibiharuro', 'ibharuro', 'vyagurishijwe', 'vyaguzwe', 'kurangura', 'bigeye guhera'].some(word => lowerQ.includes(word))) {
+        const liveAnswer = await this.getLiveShopAnswer(lowerQ);
+        if (liveAnswer) return liveAnswer;
+      }
 
       // --- 1. CORE PERSONALITY & SMALL TALK (ChatGPT Style) ---
       
       const greetings = ['bonjour', 'salut', 'coucou', 'hello', 'hey'];
       if (greetings.some(g => lowerQ === g || lowerQ.startsWith(g + ' '))) {
-        return "Bonjour ! Je suis l'Assistant intelligent d'AgaShop. 👋 Je connais cette application par cœur. Comment puis-je vous aider à optimiser votre commerce aujourd'hui ?";
+        return this.t('helpBot.greetingAnswer');
       }
 
-      if (lowerQ.includes('qui es-tu') || lowerQ.includes('ton nom')) {
-        return "Je suis l'Assistant AgaShop, votre conseiller business intégré. Contrairement à une aide classique, je comprends le contexte de ce que vous faites pour vous guider vers la rentabilité.";
+      if (lowerQ.includes('qui es-tu') || lowerQ.includes('ton nom') || lowerQ.includes('who are you') || lowerQ.includes('your name')) {
+        return this.t('helpBot.identityAnswer');
       }
 
-      if (lowerQ === 'merci' || lowerQ.includes('merci beaucoup')) {
-        return "Je vous en prie ! C'est un plaisir de vous aider à faire grandir votre boutique. Autre chose ?";
+      if (lowerQ === 'merci' || lowerQ.includes('merci beaucoup') || lowerQ.includes('thank') || lowerQ.includes('murakoze')) {
+        return this.t('helpBot.thanksAnswer');
       }
 
-      if (lowerQ.includes('ca va') || lowerQ.includes('comment vas-tu')) {
-        return "Je fonctionne à plein régime ! Prêt à analyser vos stocks ou vos ventes. Et vous, comment se passe votre journée de vente ?";
+      if (lowerQ.includes('ca va') || lowerQ.includes('comment vas-tu') || lowerQ.includes('how are you')) {
+        return this.t('helpBot.howAreYouAnswer');
       }
 
       // --- 2. AGASHOP GLOBAL KNOWLEDGE (Universal Fallbacks) ---
       
       const knowledgeBase = [
         {
-          keys: ['stock', 'produit', 'article', 'inventaire'],
-          answer: "La gestion des **Stocks** est le cœur d'AgaShop. Vous devez d'abord créer vos produits dans le menu 'Produits', puis enregistrer vos 'Achats' pour augmenter les quantités. Un bon commerçant fait un 'Contrôle' d'inventaire chaque semaine !"
+          keys: ['stock', 'produit', 'article', 'inventaire', 'product', 'inventory', 'ibidandazwa', 'ibicuruzwa', 'ububiko', 'igenzura', 'naguze', 'nagura'],
+          answer: this.t('helpBot.kbStock')
         },
         {
-          keys: ['vente', 'vendre', 'caisse', 'encaissement'],
-          answer: "Pour réaliser une **Vente**, utilisez le terminal de vente (POS). Sélectionnez vos articles, ajustez les quantités et validez. Le système calculera votre bénéfice net instantanément si vous avez bien renseigné vos prix d'achat."
+          keys: ['vente', 'vendre', 'caisse', 'encaissement', 'sale', 'sell', 'pos', 'nagurishije', 'gurisha', 'vyagurishije'],
+          answer: this.t('helpBot.kbSales')
         },
         {
-          keys: ['argent', 'bénéfice', 'profit', 'perte', 'statistique', 'stats'],
-          answer: "Vos **Statistiques** vous montrent la vérité financière. Le bénéfice est calculé selon la formule : `Ventes - (Achats + Dépenses)`. Le mode Premium vous offre des graphiques détaillés pour piloter votre croissance."
+          keys: ['argent', 'bénéfice', 'profit', 'perte', 'statistique', 'stats', 'money', 'loss', 'amafaranga', 'inyungu', 'ibharuro'],
+          answer: this.t('helpBot.kbStats')
         },
         {
-          keys: ['dépense', 'charge', 'frais', 'loyer', 'facture'],
-          answer: "N'oubliez jamais de noter vos **Dépenses** (loyer, électricité, sacs). C'est le seul moyen pour qu'AgaShop calcule votre bénéfice NET réel et non juste votre chiffre d'affaires."
+          keys: ['dépense', 'charge', 'frais', 'loyer', 'facture', 'expense', 'rent', 'yakoreshejwe', 'ipango', 'umuyagankuba'],
+          answer: this.t('helpBot.kbExpenses')
         },
         {
-          keys: ['premium', 'abonnement', 'payer', 'essai', 'gratuit'],
-          answer: "Le mode **Premium** débloque la puissance illimitée : export PDF pour la comptabilité, gestion multi-utilisateurs et analyses avancées. Vous pouvez demander une activation à votre agent directement depuis l'accueil."
+          keys: ['premium', 'abonnement', 'payer', 'essai', 'gratuit', 'subscription', 'trial'],
+          answer: this.t('helpBot.kbPremium')
         }
       ];
 
       // --- 3. CONTEXTUAL MATCHING (Page Specific) ---
 
       // Deep dive request
-      if (lowerQ.includes('explique tout') || lowerQ.includes('tous les détails') || lowerQ.includes('aide moi')) {
-          let fullGuide = `D'accord, je vous explique tout sur l'écran "${ctx.title}".\n\n`;
-          fullGuide += `Votre objectif ici : ${ctx.description}\n\n`;
+      if (lowerQ.includes('explique tout') || lowerQ.includes('tous les détails') || lowerQ.includes('aide moi') || lowerQ.includes('explain everything')) {
+          const contextTitle = locale.value === 'fr' ? ctx.title : this.t('helpBot.currentScreen');
+          let fullGuide = `${this.t('helpBot.deepDiveIntro')} "${contextTitle}".\n\n`;
+          fullGuide += `${this.t('helpBot.deepDiveGoal')} ${this.localizedContextText(ctx.description, 'helpBot.contextGenericDescription')}\n\n`;
           
-          if (ctx.elements && ctx.elements.length > 0) {
-              fullGuide += `Les outils à votre disposition :\n`;
+          if (locale.value === 'fr' && ctx.elements && ctx.elements.length > 0) {
+              fullGuide += `${this.t('helpBot.deepDiveTools')}\n`;
               ctx.elements.forEach(el => {
                   fullGuide += `\n• ${el.label} : ${el.desc}`;
               });
           }
           
-          if (ctx.faq && ctx.faq.length > 0) {
-              fullGuide += `\n\nQuestions fréquentes :\n`;
+          if (locale.value === 'fr' && ctx.faq && ctx.faq.length > 0) {
+              fullGuide += `\n\n${this.t('helpBot.deepDiveFaq')}\n`;
               ctx.faq.forEach(f => {
                   fullGuide += `\n- ${f.question} : ${f.answer}`;
               });
           }
 
-          fullGuide += `\n\nVoulez-vous que j'approfondisse un de ces points ?`;
+          fullGuide += `\n\n${this.t('helpBot.deepDiveOutro')}`;
           return fullGuide;
       }
 
@@ -298,7 +406,10 @@ export default {
       if (ctx.elements) {
         const foundEl = ctx.elements.find(el => lowerQ.includes(el.label.toLowerCase()));
         if (foundEl) {
-            return `Précisions sur "${foundEl.label}" : \n\n${foundEl.desc}\n\nC'est un élément clé de cet écran. Avez-vous une autre question ?`;
+            if (locale.value !== 'fr') {
+              return `${this.t('helpBot.elementDetailsPrefix')} "${this.t('helpBot.currentScreen')}" :\n\n${this.t('helpBot.contextGenericDescription')}\n\n${this.t('helpBot.elementDetailsSuffix')}`;
+            }
+            return `${this.t('helpBot.elementDetailsPrefix')} "${foundEl.label}" : \n\n${foundEl.desc}\n\n${this.t('helpBot.elementDetailsSuffix')}`;
         }
       }
 
@@ -307,7 +418,68 @@ export default {
       if (globalMatch) return globalMatch.answer;
 
       // --- 5. FALLBACK (ChatGPT Style) ---
-      return "Je ne suis pas sûr de comprendre cette demande spécifique. Je suis spécialisé dans la gestion de votre boutique AgaShop. 📊\n\nVous pouvez me demander :\n• \"Explique tout\" pour ce menu\n• Des infos sur vos stocks, ventes ou bénéfices\n• Comment passer en Premium";
+      return this.t('helpBot.fallbackAnswer');
+    },
+    async getLiveShopAnswer(lowerQ) {
+      const shop = this.$store.state.shop || (() => {
+        try { return JSON.parse(localStorage.getItem('current_shop') || 'null'); } catch { return null; }
+      })();
+      if (!shop?.id) return this.t('helpBot.selectShopForStats');
+      try {
+        const response = await axiosService.get(`/shops/shops/${shop.id}/stats/`);
+        const stats = response.data || {};
+        const revenue = Number(stats.sales?.total_amount || 0);
+        const profit = Number(stats.total_profit || stats.b_sales || 0);
+        const expenses = Number(stats.total_expenses || 0);
+        const stock = Number(stats.stock_volume || 0);
+        const critical = Number(stats.critical_articles || 0);
+        if (lowerQ.includes('stock') && !lowerQ.includes('vente') && !lowerQ.includes('bénéfice') && !lowerQ.includes('benefice')) {
+          return `${this.t('helpBot.liveFor')} ${shop.name || this.t('helpBot.yourShop')} ${this.t('helpBot.today')} :\n\n• ${this.t('helpBot.remainingStock')} : ${this.number(stock, { maximumFractionDigits: 0 })} ${this.t('helpBot.units')}\n• ${this.t('helpBot.criticalStockItems')} : ${this.number(critical, { maximumFractionDigits: 0 })}\n\n${critical ? this.t('helpBot.criticalAdvice') : this.t('helpBot.noCriticalItems')}`;
+        }
+        return `${this.t('helpBot.liveStatsFor')} ${shop.name || this.t('helpBot.yourShop')} ${this.t('helpBot.today')} :\n\n• ${this.t('helpBot.turnover')} : ${this.money(revenue)} FBU\n• ${this.t('helpBot.estimatedProfit')} : ${this.money(profit)} FBU\n• ${this.t('helpBot.expenses')} : ${this.money(expenses)} FBU\n• ${this.t('helpBot.remainingStock')} : ${this.number(stock, { maximumFractionDigits: 0 })} ${this.t('helpBot.units')}\n• ${this.t('helpBot.criticalItems')} : ${this.number(critical, { maximumFractionDigits: 0 })}\n\n${this.t('helpBot.profitFormulaNote')}`;
+      } catch (error) {
+        console.error('[AgaShop assistant] statistiques indisponibles', error);
+        return this.t('helpBot.statsUnavailable');
+      }
+    }
+    ,async getAdminAlertsAnswer() {
+      try {
+        const response = await axiosService.get('/shops/shops/control-summary/');
+        const rows = response.data?.items || [];
+        const alerts = rows.filter(row => row.status && row.status !== 'À JOUR');
+        if (!alerts.length) return this.t('helpBot.noAlertShops');
+
+        const statusLabels = {
+          'EN RETARD': this.t('helpBot.alertStatusOverdue'),
+          'H-1': this.t('helpBot.alertStatusSoon'),
+          'J-1': this.t('helpBot.alertStatusTomorrow'),
+          'NON CONFIGURÉ': this.t('helpBot.alertStatusUnconfigured')
+        };
+        const lines = alerts.map(row => `• ${row.shop_name || this.t('helpBot.unknownShop')} — ${statusLabels[row.status] || row.status}`);
+        return `${this.t('helpBot.alertShopsLiveIntro')}\n\n${lines.join('\n')}`;
+      } catch (error) {
+        console.error('[AgaShop assistant] alertes administrateur indisponibles', error);
+        return this.t('helpBot.alertShopsUnavailable');
+      }
+    }
+    ,async getForecastAnswer() {
+      const shop = this.$store.state.shop || (() => {
+        try { return JSON.parse(localStorage.getItem('current_shop') || 'null'); } catch { return null; }
+      })();
+      if (!shop?.id) return this.t('helpBot.selectShopForForecast');
+      try {
+        const response = await axiosService.get(`/shops/shops/${shop.id}/forecast/`);
+        const data = response.data || {};
+        const forecast = data.forecast || {};
+        const alerts = data.stock_alerts || [];
+        const alertText = alerts.length
+          ? `\n\n${this.t('helpBot.productsToWatch')}\n${alerts.slice(0, 5).map(item => `• ${item.product} : ${this.t('helpBot.about')} ${item.estimated_days_remaining} ${this.t('helpBot.daysOfStock')}`).join('\n')}`
+          : `\n\n${this.t('helpBot.noStockout7Days')}`;
+        return `${this.t('helpBot.forecastFor')} ${shop.name || this.t('helpBot.yourShop')} ${this.t('helpBot.basedOn7Days')} :\n\n• ${this.t('helpBot.avgSale')} : ${this.number(forecast.average_daily_quantity, { maximumFractionDigits: 0 })} ${this.t('helpBot.unitsPerDay')}\n• ${this.t('helpBot.avgTurnover')} : ${this.money(forecast.average_daily_amount)} FBU/${this.t('helpBot.day')}\n• ${this.t('helpBot.method')} : ${this.t('helpBot.movingAvg7Days')}${alertText}\n\n${this.t('helpBot.forecastNote')}`;
+      } catch (error) {
+        console.error('[AgaShop assistant] prévision indisponible', error);
+        return this.t('helpBot.forecastUnavailable');
+      }
     }
   }
 };
@@ -532,6 +704,12 @@ export default {
   text-align: center;
   border: 1px solid #e2e8f0;
 }
+
+.role-question-library { margin-top: 10px; }
+.question-group { margin-top: 10px; }
+.question-category { color: #475569; font-size: .72rem; font-weight: 800; margin-bottom: 6px; text-transform: uppercase; }
+.question-chip { display: block; width: 100%; text-align: left; border: 1px solid #e2e8f0; background: #fff; color: #334155; border-radius: 10px; padding: 8px 10px; margin: 5px 0; font: inherit; font-size: .78rem; cursor: pointer; transition: transform .18s ease, background .18s ease, border-color .18s ease; }
+.question-chip:hover { transform: translateX(3px); background: #fff7ed; border-color: #fdba74; }
 
 .typing-indicator {
   display: flex;

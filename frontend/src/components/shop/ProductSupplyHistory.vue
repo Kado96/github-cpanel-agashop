@@ -33,7 +33,7 @@
           <h2>{{ productName }}</h2>
           <p class="category-text">{{ categoryLabel }}</p>
           <p>Stock actuel : <strong>{{ productQuantity }}</strong></p>
-          <p>Prix de vente : <strong>{{ money(productSalePrice) }} BIF</strong></p>
+          <p>Prix de vente : <strong>{{ money(productSalePrice) }}</strong></p>
         </div>
       </div>
 
@@ -49,7 +49,7 @@
         </div>
         <div class="total-item">
           <span class="total-label">Montant total</span>
-          <span class="total-value">{{ money(totalAmount) }} BIF</span>
+          <span class="total-value">{{ money(totalAmount) }}</span>
         </div>
       </div>
 
@@ -77,15 +77,15 @@
                 <p>Quantité : <strong>{{ supply.quantity }}</strong></p>
                 <p>
                   P.A.U :
-                  <strong>{{ money(supply.quantity > 0 ? supply.total_buy_price / supply.quantity : 0) }} BIF</strong>
+                  <strong>{{ money(supply.quantity > 0 ? supply.total_buy_price / supply.quantity : 0) }}</strong>
                 </p>
                 <p>
                   P.A.T :
-                  <ion-text color="secondary"><strong>{{ money(supply.total_buy_price) }} BIF</strong></ion-text>
+                  <ion-text color="secondary"><strong>{{ money(supply.total_buy_price) }}</strong></ion-text>
                 </p>
                 <p v-if="supply.sale_price > 0">
                   P.V.U :
-                  <ion-text color="primary"><strong>{{ money(supply.sale_price) }} BIF</strong></ion-text>
+                  <ion-text color="primary"><strong>{{ money(supply.sale_price) }}</strong></ion-text>
                 </p>
               </div>
             </div>
@@ -130,6 +130,7 @@ import {
 } from 'ionicons/icons';
 import { productsService } from '../../services/api';
 import globalMixins from '../../composables/mixins';
+import { formatMoney } from '../../i18n';
 
 /**
  * Composant ProductSupplyHistory
@@ -214,9 +215,7 @@ export default {
   },
   methods: {
     money(x, decimals = 0) {
-      let cash = parseFloat(x).toFixed(decimals);
-      if (isNaN(x) || x == null) return '—';
-      return cash.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      return formatMoney(x);
     },
     formatDateTime(x) {
       if (!x) return '—';

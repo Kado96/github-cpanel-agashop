@@ -19,11 +19,12 @@ env/
 backend/venv/
 
 # Build and Production
-# dist/ (Commenté pour le déploiement cPanel)
-# frontend/dist/ (Commenté pour le déploiement cPanel)
+dist/
+frontend/dist/
 build/
 frontend/android/app/build/
 frontend/android/build/
+frontend/android/.gradle/
 
 # Python
 __pycache__/

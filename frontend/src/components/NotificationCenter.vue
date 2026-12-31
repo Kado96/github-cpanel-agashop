@@ -1,10 +1,11 @@
 <template>
-  <div class="relative inline-block text-left">
+  <div class="notification-center-root relative inline-block text-left" :class="{ 'notification-center-embedded': props.embedded }">
     <!-- Bouton Cloche de Notification -->
     <button
       @click="toggleDropdown"
+      :title="canUseNotifications ? translate('notifications.title') : translate('notifications.premiumRequired')"
       class="relative p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white focus:outline-none"
-      aria-label="Notifications"
+      :aria-label="translate('notifications.title')"
     >
       <svg
         class="w-6 h-6"
@@ -33,24 +34,37 @@
       v-if="isOpen"
       class="origin-top-right absolute right-0 mt-2 w-80 md:w-96 rounded-md shadow-lg bg-white dark:bg-gray-800 ring-1 ring-black ring-opacity-5 z-50 divide-y divide-gray-100 dark:divide-gray-700"
     >
+      <div v-if="!canUseNotifications" class="p-4 text-center text-xs text-gray-600 dark:text-gray-300">
+        <strong class="block mb-1">{{ translate('notifications.premiumTitle') }}</strong>
+        {{ translate('notifications.premiumRequired') }}
+      </div>
       <div class="p-3 flex items-center justify-between">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-          Notifications & Controls
+          {{ translate('notifications.title') }}
         </h3>
         <button
           v-if="unreadCount > 0"
           @click="markAllAsRead"
           class="text-xs text-blue-600 hover:text-blue-800 dark:text-blue-400 font-medium"
         >
-          Tout marquer comme lu
+          {{ translate('notifications.markAll') }}
         </button>
       </div>
 
-      <div class="max-h-80 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
-        <div
+      <div v-if="canUseNotifications" class="px-3 pb-3 border-b border-gray-100 dark:border-gray-700">
+        <p class="text-xs font-semibold text-gray-500 mb-2">{{ translate('notifications.channels') }}</p>
+        <label v-for="channel in preferenceChannels" :key="channel.key" class="flex items-center justify-between text-xs text-gray-600 dark:text-gray-300 py-1">
+          <span>{{ translate(channel.labelKey) }}</span>
+          <input type="checkbox" :checked="preferences[channel.key]" :disabled="channel.disabled" @change="updatePreference(channel.key, $event.target.checked)" />
+          <small v-if="channel.disabled" class="ml-2 text-gray-400">{{ translate('notifications.comingSoon') }}</small>
+        </label>
+      </div>
+
+      <div v-if="canUseNotifications" class="max-h-80 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
+      <div
           v-for="item in notifications"
           :key="item.id"
-          @click="markAsRead(item)"
+          @click="handleNotification(item)"
           :class="[
             'p-3 cursor-pointer transition hover:bg-gray-50 dark:hover:bg-gray-700',
             !item.is_read ? 'bg-blue-50/50 dark:bg-blue-900/20' : ''
@@ -81,7 +95,7 @@
           v-if="notifications.length === 0"
           class="p-4 text-center text-xs text-gray-500 dark:text-gray-400"
         >
-          Aucune notification pour le moment.
+          {{ translate('notifications.empty') }}
         </div>
       </div>
     </div>
@@ -89,45 +103,98 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import axios from 'axios'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useStore } from 'vuex'
+import { axiosService } from '../plugins/axios'
+import { accountsService } from '../services/api/accounts'
+import { translate } from '../i18n'
 
 const isOpen = ref(false)
+const props = defineProps({
+  embedded: { type: Boolean, default: false }
+})
 const notifications = ref([])
+const preferences = ref({
+  notification_internal_enabled: true,
+  notification_email_enabled: true,
+  notification_sms_enabled: true
+})
+const preferenceChannels = [
+  { key: 'notification_internal_enabled', labelKey: 'notifications.app' },
+  { key: 'notification_email_enabled', labelKey: 'notifications.email', disabled: true },
+  { key: 'notification_sms_enabled', labelKey: 'notifications.sms', disabled: true }
+]
+const router = useRouter()
+const store = useStore()
+let refreshTimer = null
 
 const unreadCount = computed(() => {
   return notifications.value.filter(n => !n.is_read).length
 })
 
+const canUseNotifications = computed(() => {
+  const user = store.state.user || {}
+  // L'abonnement n'est pas encore la source de vérité du produit. Les
+  // notifications internes restent donc accessibles à tout compte connecté;
+  // le Premium pourra limiter plus tard les canaux email/SMS.
+  return Boolean(user.id || user.username || user.phone_number)
+})
+
 const toggleDropdown = () => {
   isOpen.value = !isOpen.value
-  if (isOpen.value) {
+  if (isOpen.value && canUseNotifications.value) {
     fetchNotifications()
   }
 }
 
 const fetchNotifications = async () => {
   try {
-    const res = await axios.get('/api/shops/notifications/')
+    const res = await axiosService.get('/shops/notifications/')
     notifications.value = res.data.results || res.data
   } catch (err) {
     console.error('Erreur chargement notifications:', err)
+  }
+  try {
+    const response = await accountsService.getNotificationPreferences()
+    preferences.value = { ...preferences.value, ...(response.data || {}) }
+  } catch (err) {
+    console.warn('Préférences de notification indisponibles:', err)
+  }
+}
+
+const updatePreference = async (key, value) => {
+  const previous = preferences.value[key]
+  preferences.value[key] = value
+  try {
+    const response = await accountsService.updateNotificationPreferences({ [key]: value })
+    preferences.value = { ...preferences.value, ...(response.data || {}) }
+  } catch (err) {
+    preferences.value[key] = previous
+    console.error('Erreur mise à jour préférence:', err)
   }
 }
 
 const markAsRead = async (item) => {
   if (item.is_read) return
   try {
-    await axios.post(`/api/shops/notifications/${item.id}/mark_as_read/`)
+    await axiosService.post(`/shops/notifications/${item.id}/mark_as_read/`)
     item.is_read = true
   } catch (err) {
     console.error('Erreur mark_as_read:', err)
   }
 }
 
+const handleNotification = async (item) => {
+  await markAsRead(item)
+  if (item.notification_type === 'WARNING' && item.shop) {
+    router.push({ path: '/admin/shops', query: { shop: item.shop } })
+  }
+}
+
 const markAllAsRead = async () => {
   try {
-    await axios.post('/api/shops/notifications/mark_all_as_read/')
+    await axiosService.post('/shops/notifications/mark_all_as_read/')
     notifications.value.forEach(n => (n.is_read = true))
   } catch (err) {
     console.error('Erreur mark_all_as_read:', err)
@@ -136,11 +203,11 @@ const markAllAsRead = async () => {
 
 const getTypeLabel = (type) => {
   switch (type) {
-    case 'CONTROL_DONE': return 'Contrôle'
-    case 'SUBSCRIPTION_ACTIVATED': return 'Abonnement'
-    case 'SUBSCRIPTION_EXPIRED': return 'Expiration'
-    case 'WARNING': return 'Alerte'
-    default: return 'Système'
+    case 'CONTROL_DONE': return translate('notifications.control')
+    case 'SUBSCRIPTION_ACTIVATED': return translate('notifications.subscription')
+    case 'SUBSCRIPTION_EXPIRED': return translate('notifications.expiration')
+    case 'WARNING': return translate('notifications.alert')
+    default: return translate('notifications.system')
   }
 }
 
@@ -160,7 +227,66 @@ const formatDate = (dateStr) => {
   return d.toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 }
 
+const updateAppBadge = (count) => {
+  if (typeof navigator === 'undefined') return
+  if (count > 0 && typeof navigator.setAppBadge === 'function') {
+    navigator.setAppBadge(count).catch(() => {})
+  } else if (count === 0 && typeof navigator.clearAppBadge === 'function') {
+    navigator.clearAppBadge().catch(() => {})
+  }
+}
+
+watch(unreadCount, updateAppBadge, { immediate: true })
+
 onMounted(() => {
-  fetchNotifications()
+  if (canUseNotifications.value) fetchNotifications()
+  refreshTimer = window.setInterval(() => {
+    if (canUseNotifications.value) fetchNotifications()
+  }, 60000)
+})
+
+onBeforeUnmount(() => {
+  if (refreshTimer) window.clearInterval(refreshTimer)
 })
 </script>
+
+<style scoped>
+.notification-center-root {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  right: 10px;
+  z-index: 10010;
+}
+
+.notification-center-root > button {
+  border-radius: 9999px;
+  color: #ffffff;
+  background: #ea580c;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.2);
+}
+
+.notification-center-root > button:hover {
+  background: #c2410c;
+}
+
+.notification-center-embedded {
+  position: static;
+  display: contents;
+}
+
+.notification-center-embedded > button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background: #c2410c;
+}
+
+@media (max-width: 480px) {
+  .notification-center-root {
+    right: 8px;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+  }
+}
+</style>

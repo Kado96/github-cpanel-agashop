@@ -38,9 +38,6 @@ import './theme/variables.css';
 import { axiosService, axiosOtp } from './plugins/axios'
 import mixins from './composables/mixins';
 
-import { defineCustomElements } from '@ionic/pwa-elements/loader';
-defineCustomElements(window);
-
 window.axios = axiosService;
 window.axiosOtp = axiosOtp;
 
@@ -52,8 +49,19 @@ const app = createApp(App)
 
 router.isReady().then(() => {
   app.mount('#app');
-  // Global click diagnostic
-  window.addEventListener('click', (e) => {
-    console.log('LOW-LEVEL CLIC:', e.target.tagName, e.target.className);
-  }, true);
+
+  // Les éléments PWA (sélecteur de fichiers/caméra) ne sont pas nécessaires
+  // pour afficher la première page. Leur chargement différé évite de bloquer
+  // le premier rendu et les navigations initiales.
+  const loadPwaElements = () => {
+    import('@ionic/pwa-elements/loader')
+      .then(({ defineCustomElements }) => defineCustomElements(window))
+      .catch(() => undefined);
+  };
+
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(loadPwaElements, { timeout: 2000 });
+  } else {
+    window.setTimeout(loadPwaElements, 1000);
+  }
 });

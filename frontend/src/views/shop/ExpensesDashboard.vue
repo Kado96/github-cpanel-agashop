@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Dépenses</span>
+            <span>{{ translate('expenses.dashboardTitle') }}</span>
           </div>
         </ion-title>
       </ion-toolbar>
@@ -24,21 +24,21 @@
     <ion-content class="expenses-dashboard-content">
       <!-- 1. Header Card: Totals -->
       <div class="summary-box">
-        <h2 class="summary-title">Mes Dépenses effectuées</h2>
+        <h2 class="summary-title">{{ translate('expenses.myExpensesTitle') }}</h2>
         <div class="summary-row">
-          <span class="summary-label">Cette Semaine :</span>
-          <span class="summary-value red-text">{{ money(weeklyTotal) }} BIF</span>
+          <span class="summary-label">{{ translate('expenses.thisWeek') }}</span>
+          <span class="summary-value red-text">{{ money(weeklyTotal) }}</span>
         </div>
         <div class="summary-row">
-          <span class="summary-label">Année {{ currentYear }} :</span>
-          <span class="summary-value red-text">{{ money(yearlyTotal) }} BIF</span>
+          <span class="summary-label">{{ translate('expenses.yearPrefix') }} {{ currentYear }} :</span>
+          <span class="summary-value red-text">{{ money(yearlyTotal) }}</span>
         </div>
       </div>
 
       <!-- 2. Action Buttons -->
       <div class="actions-group">
         <ion-button expand="block" fill="outline" color="dark" class="btn-rect" @click="viewHistory">
-          Historiques
+          {{ translate('expenses.historyBtn') }}
         </ion-button>
       </div>
 
@@ -76,7 +76,7 @@
 
             <!-- Center Text -->
             <text x="50" y="50" class="donut-center-text" text-anchor="middle" dominant-baseline="middle">
-              Répartition par Catégorie
+              {{ translate('expenses.breakdownByCategory') }}
             </text>
           </svg>
         </div>
@@ -87,7 +87,7 @@
             <span class="pill-dot" :style="{ backgroundColor: item.color }"></span>
             <span class="pill-name">{{ item.month }}</span>
           </div>
-          <span class="pill-name-main">Catégories</span>
+          <span class="pill-name-main">{{ translate('expenses.categoriesLabel') }}</span>
         </div>
       </div>
 
@@ -119,10 +119,10 @@
             <!-- Legend for Curve -->
             <g transform="translate(32, 162)">
               <rect width="6" height="6" fill="#2B00E1" />
-              <text x="10" y="5.5" class="curve-legend-text">Courbe d'évolution des dépenses effectuées en {{ currentYear }}</text>
+              <text x="10" y="5.5" class="curve-legend-text">{{ translate('expenses.evolutionCurvePrefix') }} {{ currentYear }}</text>
             </g>
             
-            <text x="190" y="125" text-anchor="end" class="curve-sub-title">Dépenses mensuelles</text>
+            <text x="190" y="125" text-anchor="end" class="curve-sub-title">{{ translate('expenses.monthlyExpenses') }}</text>
           </svg>
         </div>
       </div>
@@ -130,10 +130,10 @@
       <!-- 4. Toggle Pills -->
       <div class="view-toggle-pills">
         <ion-button :color="currentView === 'donut' ? 'success' : 'light'" class="pill-btn-ion" @click="currentView = 'donut'">
-          Diagramme Circulaire
+          {{ translate('expenses.donutChartBtn') }}
         </ion-button>
         <ion-button :color="currentView === 'curve' ? 'success' : 'light'" class="pill-btn-ion" @click="currentView = 'curve'">
-          Courbe évolution
+          {{ translate('expenses.evolutionCurveBtn') }}
         </ion-button>
       </div>
 
@@ -155,6 +155,7 @@ import {
 } from '@ionic/vue';
 import { arrowBackOutline } from 'ionicons/icons';
 import { expensesService } from '../../services/api/expenses';
+import { translate } from '../../i18n';
 
 const MONTH_NAMES = [
   'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -201,7 +202,7 @@ export default {
       return this.$store.state.shop?.id || this.shop?.id;
     },
     totalValue() {
-      return this.expensesData.reduce((acc, curr) => acc + curr.value, 0);
+      return this.expensesData.reduce((acc, curr) => acc + (Number(curr.value) || 0), 0);
     },
     sortedExpensesData() {
       return [...this.expensesData].reverse();
@@ -291,6 +292,7 @@ export default {
     this.fetchDashboardData();
   },
   methods: {
+    translate,
     formatSmallMoney(val) {
       if (val === 0) return '0';
       return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
@@ -337,7 +339,7 @@ export default {
         // 3. Breakdown by TYPE (for Donut)
         const typeMap = {};
         allExpenses.forEach(e => {
-          const type = e.expense_type_display || e.expense_type || "Autres";
+          const type = e.expense_type_display || e.expense_type || this.translate('expenses.others');
           if (!typeMap[type]) typeMap[type] = 0;
           typeMap[type] += parseFloat(e.amount) || 0;
         });
@@ -362,8 +364,9 @@ export default {
             })
             .reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
 
+          const months = this.translate('months');
           monthlyEvolution.push({
-            label: MONTH_NAMES[m],
+            label: Array.isArray(months) ? months[m] : MONTH_NAMES[m],
             value: monthTotal
           });
         }
@@ -377,7 +380,7 @@ export default {
     },
     money(val) {
       if (!val) return "0";
-      return parseFloat(val).toLocaleString('fr-FR');
+      return this.number(val);
     },
     getShopFromLocalStorage() {
       try {

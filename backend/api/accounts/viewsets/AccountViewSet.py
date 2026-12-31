@@ -52,6 +52,31 @@ class AccountViewSet(viewsets.ModelViewSet):
 		'id': ['gt'],
 	}
 
+	@action(detail=False, methods=['GET', 'PATCH'], url_path='notification-preferences', permission_classes=[IsAuthenticated])
+	def notification_preferences(self, request):
+		account = request.user.account
+		fields = ('notification_internal_enabled', 'notification_email_enabled', 'notification_sms_enabled')
+		if request.method == 'PATCH':
+			for field in fields:
+				if field in request.data:
+					setattr(account, field, bool(request.data[field]))
+			account.save(update_fields=list(fields) + ['updated_at'])
+		return Response({field: getattr(account, field) for field in fields})
+
+	@action(detail=False, methods=['GET', 'PATCH'], url_path='language', permission_classes=[IsAuthenticated])
+	def language(self, request):
+		account = request.user.account
+		if request.method == 'PATCH':
+			language = str(request.data.get('preferred_language', '')).lower().strip()
+			if language not in {'fr', 'en', 'rn'}:
+				return Response(
+					{'details': 'Langue non disponible. Choisissez fr, en ou rn.'},
+					status=status.HTTP_400_BAD_REQUEST,
+				)
+			account.preferred_language = language
+			account.save(update_fields=['preferred_language', 'updated_at'])
+		return Response({'preferred_language': account.preferred_language})
+
 	def get_queryset(self):
 		user = self.request.user
 		queryset = Account.objects.select_related("user", "created_by")

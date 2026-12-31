@@ -15,9 +15,9 @@
 
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Catalogue</span>
+            <span>{{ t('manageBasicProducts.title') }}</span>
             <span v-if="totalCatalogueCount != null" class="toolbar-shop-count">
-              {{ totalCatalogueCount }} produit{{ totalCatalogueCount !== 1 ? 's' : '' }}
+              {{ totalCatalogueCount }} {{ totalCatalogueCount !== 1 ? t('manageBasicProducts.productsPlural') : t('manageBasicProducts.productSingular') }}
             </span>
           </div>
         </ion-title>
@@ -29,6 +29,9 @@
           <ion-button @click="fetchBasicProducts">
             <ion-icon color="light" size="large" :icon="refreshCircleOutline"></ion-icon>
           </ion-button>
+          <ion-button @click="fetchQualityReport" :title="t('manageBasicProducts.qualityControl')">
+            <ion-icon color="light" size="large" :icon="warningOutline"></ion-icon>
+          </ion-button>
         </ion-buttons>
       </ion-toolbar>
 
@@ -36,7 +39,7 @@
       <ion-toolbar color="primary" class="search-toolbar">
         <ion-searchbar
           v-model="searchKeyword"
-          placeholder="Rechercher un produit..."
+          :placeholder="t('manageBasicProducts.searchPlaceholder')"
           class="custom-searchbar"
           animated
           @ionClear="searchKeyword = ''"
@@ -49,13 +52,13 @@
       <div class="filter-row ion-margin-horizontal">
         <ion-item lines="none" class="filter-item">
           <ion-select
-            :interface-options="{ header: 'Catégorie' }"
+            :interface-options="{ header: t('manageBasicProducts.category') }"
             v-model="filterCategoryId"
-            placeholder="Catégorie"
+            :placeholder="t('manageBasicProducts.category')"
             interface="alert"
             @ionChange="onFilterCategoryChange"
           >
-            <ion-select-option :value="null">Toutes les catégories</ion-select-option>
+            <ion-select-option :value="null">{{ t('manageBasicProducts.allCategories') }}</ion-select-option>
             <ion-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
               {{ cat.name }}
             </ion-select-option>
@@ -63,13 +66,13 @@
         </ion-item>
         <ion-item lines="none" class="filter-item">
           <ion-select
-            :interface-options="{ header: 'Sous-catégorie' }"
+            :interface-options="{ header: t('manageBasicProducts.subCategory') }"
             v-model="filterSubCategoryId"
-            placeholder="Sous-catégorie"
+            :placeholder="t('manageBasicProducts.subCategory')"
             interface="alert"
             :disabled="!filterCategoryId"
           >
-            <ion-select-option :value="null">Toutes les sous-catégories</ion-select-option>
+            <ion-select-option :value="null">{{ t('manageBasicProducts.allSubCategories') }}</ion-select-option>
             <ion-select-option v-for="sub in filterSubCategories" :key="sub.id" :value="sub.id">
               {{ sub.name }}
             </ion-select-option>
@@ -77,9 +80,26 @@
         </ion-item>
       </div>
 
+      <section class="quality-panel ion-margin-horizontal" v-if="qualityReport">
+        <div class="quality-header">
+          <div><strong>{{ t('manageBasicProducts.qualityControl') }}</strong><small>{{ qualityReport.total }} {{ t('manageBasicProducts.recordsToFix') }}</small></div>
+          <ion-button size="small" fill="clear" @click="qualityReport = null">{{ t('common.close') }}</ion-button>
+        </div>
+        <div class="quality-counts">
+          <span v-for="(count, code) in qualityReport.issue_counts" :key="code">{{ qualityLabel(code) }} : {{ count }}</span>
+        </div>
+        <ion-list class="quality-list">
+          <ion-item v-for="item in qualityReport.results" :key="item.id" button @click="editQualityProduct(item)">
+            <ion-thumbnail slot="start"><img loading="lazy" decoding="async" :src="item.image_url || '/placeholder.png'" :alt="t('manageBasicProducts.productPhoto')" /></ion-thumbnail>
+            <ion-label><strong>{{ item.name || t('manageBasicProducts.unnamedProduct') }}</strong><p>{{ item.issues.map(issue => issue.label).join(' · ') }}</p><small v-if="item.image_metrics?.width">{{ item.image_metrics.width }}×{{ item.image_metrics.height }} px · {{ t('manageBasicProducts.contrast') }} {{ item.image_metrics.contrast }} · {{ t('manageBasicProducts.sharpness') }} {{ item.image_metrics.sharpness }}</small></ion-label>
+            <ion-note slot="end">{{ t('manageBasicProducts.fix') }}</ion-note>
+          </ion-item>
+        </ion-list>
+      </section>
+
       <!-- Liste des produits : glisser à gauche/droite pour Ajouter ou Supprimer -->
       <ion-list class="catalog-list catalog-list-compact">
-        <ion-item-sliding v-for="product in filteredProducts" :key="product.id">
+        <ion-item-sliding v-for="product in visibleProducts" :key="product.id">
           <ion-item-options side="start">
             <ion-item-option @click="editProduct(product)" color="primary">
               <ion-icon size="large" slot="top" :icon="createOutline"></ion-icon>
@@ -93,7 +113,7 @@
 
           <ion-item button detail="false" class="bp-item" @click="editProduct(product)">
             <ion-thumbnail slot="start">
-              <img :src="product.image || '/placeholder.png'" />
+              <img loading="lazy" decoding="async" :src="product.image_url || product.image || '/placeholder.png'" :alt="product.name || t('manageBasicProducts.unnamedProduct')" />
             </ion-thumbnail>
             <ion-label>
               <h2 class="bp-title">{{ product.name }}</h2>
@@ -121,6 +141,10 @@
             <p v-if="basicProducts.length === 0">Utilisez le bouton + en bas à droite pour ajouter.</p>
           </ion-label>
         </ion-item>
+
+        <ion-item v-else-if="visibleProducts.length < filteredProducts.length" lines="none" button @click="increaseVisibleProducts">
+          <ion-label class="ion-text-center">{{ t('common.loadMore') }} ({{ visibleProducts.length }}/{{ filteredProducts.length }})</ion-label>
+        </ion-item>
       </ion-list>
 
       <!-- Bouton flottant Ajouter (visible même liste vide) -->
@@ -134,6 +158,7 @@
 </template>
 
 <script>
+import { translate } from '../../i18n';
 import {
   IonHeader,
   IonPage,
@@ -148,6 +173,7 @@ import {
   IonItemOptions,
   IonItemOption,
   IonLabel,
+  IonNote,
   IonThumbnail,
   IonList,
   IonListHeader,
@@ -169,13 +195,14 @@ import {
   createOutline,
   trashOutline,
   copyOutline,
-  downloadOutline
+  downloadOutline,
+  warningOutline
 } from 'ionicons/icons';
 
 import { basicProductsService, productsService, categoriesService, subCategoriesService } from '../../services/api';
 import { axiosService } from '../../plugins/axios';
 import { defineAsyncComponent } from 'vue';
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 
 const BasicProductForm = defineAsyncComponent(() => import('../../components/admin/BasicProductForm.vue'));
@@ -199,6 +226,7 @@ export default {
     IonItemOptions,
     IonItemOption,
     IonLabel,
+    IonNote,
     IonThumbnail,
     IonList,
     IonListHeader,
@@ -218,6 +246,7 @@ export default {
       trashOutline,
       copyOutline,
       downloadOutline,
+      warningOutline,
       basicProducts: [],
       totalCatalogueCount: null,
       shopProductsCount: null,
@@ -225,7 +254,9 @@ export default {
       filterSubCategories: [],
       filterCategoryId: null,
       filterSubCategoryId: null,
-      searchKeyword: ''
+      searchKeyword: '',
+      qualityReport: null,
+      visibleProductLimit: 100
     }
   },
   computed: {
@@ -257,6 +288,9 @@ export default {
         const nb = (b.name || '').toLowerCase();
         return na.localeCompare(nb);
       });
+    },
+    visibleProducts() {
+      return this.filteredProducts.slice(0, this.visibleProductLimit);
     },
     canManageCatalog() {
       const user = this.active_user;
@@ -291,6 +325,10 @@ export default {
     });
   },
   methods: {
+    t: translate,
+    increaseVisibleProducts() {
+      this.visibleProductLimit += 100;
+    },
     goHome() {
       const user = this.$store.state.user;
       const groups = user?.groups || [];
@@ -327,6 +365,21 @@ export default {
           this.categories = [];
         });
     },
+    async fetchQualityReport() {
+      try {
+        const response = await basicProductsService.getQualityReport();
+        this.qualityReport = response.data || { total: 0, issue_counts: {}, results: [] };
+      } catch (error) {
+        this.errorOrRefresh(error, () => this.fetchQualityReport());
+      }
+    },
+    qualityLabel(code) {
+      return ({ missing_category: 'Sans catégorie', missing_image: 'Sans photo', low_resolution: 'Résolution faible', missing_name: 'Sans nom', bad_aspect_ratio: 'Mauvais cadrage', low_contrast: 'Contraste faible', blurry: 'Floue', invalid_image: 'Image invalide' })[code] || code;
+    },
+    editQualityProduct(item) {
+      const product = this.basicProducts.find(productItem => Number(productItem.id) === Number(item.id));
+      if (product) this.editProduct(product);
+    },
     onFilterCategoryChange() {
       this.filterSubCategoryId = null;
       const catId = this.filterCategoryId;
@@ -344,6 +397,7 @@ export default {
         });
     },
     fetchBasicProducts() {
+      this.visibleProductLimit = 100;
       this.loading = true;
       const all = [];
       
@@ -615,6 +669,7 @@ export default {
       this.fetchBasicProducts();
     },
     async exportToExcel() {
+      const XLSX = await getXlsx();
       if (!this.filteredProducts || this.filteredProducts.length === 0) {
         this.showTostMsg("Aucun produit à exporter.", "warning", 3000);
         return;
@@ -652,6 +707,20 @@ export default {
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
 }
+
+.quality-panel { background: #fff; border: 1px solid #fed7aa; border-radius: 16px; padding: 14px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(124, 45, 18, .08); }
+.quality-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.quality-header strong, .quality-header small { display: block; }
+.quality-header strong { color: #9a3412; font-size: 1rem; }
+.quality-header small { color: #78716c; margin-top: 3px; }
+.quality-counts { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; }
+.quality-counts span { background: #fff7ed; color: #9a3412; border-radius: 999px; padding: 5px 9px; font-size: .75rem; font-weight: 700; }
+.quality-list { border-radius: 12px; overflow: hidden; }
+.quality-list ion-thumbnail { width: 48px; height: 48px; }
+.quality-list img { width: 100%; height: 100%; object-fit: contain; background: #f8fafc; border-radius: 8px; }
+.quality-list ion-label p { color: #b45309; font-size: .78rem; white-space: normal; }
+.quality-list ion-label small { color: #64748b; font-size: .72rem; }
+.catalog-list ion-item-sliding { content-visibility: auto; contain-intrinsic-size: 76px; }
 
 .filter-item {
   flex: 1;

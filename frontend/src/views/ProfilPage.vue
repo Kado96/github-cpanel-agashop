@@ -21,6 +21,12 @@
       </ion-header>
   
       <ion-content >
+        <div class="language-settings ion-padding">
+          <ion-label>Langue de l’application</ion-label>
+          <select v-model="preferredLanguage" @change="changeLanguage" class="language-select">
+            <option v-for="language in languageOptions" :key="language.code" :value="language.code">{{ language.label }}</option>
+          </select>
+        </div>
   
         <ion-footer class="ion-no-border">
             <ion-row>
@@ -155,8 +161,9 @@
     close,
     mailOutline
   } from 'ionicons/icons'
-  import { usersService, authService } from '../services/api'
+  import { usersService, authService, accountsService } from '../services/api'
   import { countries } from '../services/countries';
+  import { setLanguage, supportedLanguages } from '../i18n';
   
   /**
  * Composant ProfilPage
@@ -193,6 +200,8 @@ export default {
             country_code: "+257",
             phone_number_only: ""
         },
+        preferredLanguage: localStorage.getItem('agashop_language') || 'fr',
+        languageOptions: supportedLanguages,
         countryList: countries,
         loading:false,
         resettingPassword: false,
@@ -204,6 +213,7 @@ export default {
         const u = this.$store.state.user;
         this.user.username = u.username || '';
         this.user.email = u.email || u.username;
+        this.preferredLanguage = u.account?.preferred_language || this.preferredLanguage;
         
         // Gérer le numéro de téléphone existant
         const fullPhone = u.phone_number || (u.account && u.account.phone_number) || '';
@@ -219,6 +229,18 @@ export default {
         }
     },
     methods: {
+        async changeLanguage() {
+            setLanguage(this.preferredLanguage);
+            try {
+                await accountsService.updateLanguage(this.preferredLanguage);
+                if (this.$store.state.user?.account) {
+                    this.$store.state.user.account.preferred_language = this.preferredLanguage;
+                }
+                this.showTostMsg('Langue enregistrée avec succès.', 'success', 3000);
+            } catch (err) {
+                this.showTostMsg('La langue est gardée localement, mais n’a pas pu être synchronisée.', 'warning', 4000);
+            }
+        },
         performClose() {
           return modalController.dismiss(null, 'cancel');
         },
@@ -321,6 +343,20 @@ export default {
         --border-radius: 16px 16px 0 0;
         --background: white;
       }
+  }
+
+  .language-settings {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #fff;
+  }
+
+  .language-select {
+    border: 1px solid #d9e2ec;
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: #fff;
   }
   
   ion-content {

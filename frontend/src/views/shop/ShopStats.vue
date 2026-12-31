@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Statistiques</span>
+            <span>{{ translate('stats.title') }}</span>
           </div>
         </ion-title>
       </ion-toolbar>
@@ -23,8 +23,8 @@
     <ion-content class="stats-content">
       <div v-if="stats && stats.subscription_plan === 'FREE'" class="trial-info-banner" @click="navigateToPaymentMethods">
         <div class="trial-info-text">
-          <span class="trial-badge">ESSAI</span>
-          Il vous reste <span class="font-bold">{{ daysRemaining }} jours</span> d'essai gratuit
+          <span class="trial-badge">{{ translate('stats.trialBadge') }}</span>
+          {{ translate('stats.trialRemainingPrefix') }} <span class="font-bold">{{ daysRemaining }} {{ translate('payments.days') }}</span> {{ translate('stats.trialRemainingSuffix') }}
         </div>
         <ion-icon :icon="chevronForwardOutline" class="trial-banner-arrow"></ion-icon>
       </div>
@@ -34,10 +34,10 @@
         <ion-col size="12" class="stat-card-col">
           <ion-card class="stat-card clickable" @click="navigateToStock">
             <ion-card-header>
-              <ion-card-title class="stat-title">Volume Stock</ion-card-title>
+              <ion-card-title class="stat-title">{{ translate('stats.stockVolumeTitle') }}</ion-card-title>
               <div class="stat-divider"></div>
               <ion-card-subtitle class="stat-subtitle blue-text">
-                {{ stockVolume }} Article(s) Disponible(s)
+                {{ number(stockVolume, { maximumFractionDigits: 0 }) }} {{ translate('stats.itemsAvailableSuffix') }}
               </ion-card-subtitle>
             </ion-card-header>
             <ion-icon :icon="chevronForwardOutline" class="stat-arrow"></ion-icon>
@@ -48,11 +48,11 @@
         <ion-col size="12" class="stat-card-col">
           <ion-card class="stat-card clickable" @click="navigateToStockValue">
             <ion-card-header>
-              <ion-card-title class="stat-title">Valeur et Coût du Stock</ion-card-title>
+              <ion-card-title class="stat-title">{{ translate('stats.stockValueCostTitle') }}</ion-card-title>
               <div class="stat-divider"></div>
               <ion-card-subtitle class="stat-subtitle blue-text">
-                Valeur du stock : {{ money(stockValue) }} BIF <br/>
-                Coût du stock : {{ money(stockCost) }} BIF
+                {{ translate('stats.stockValueColon') }} {{ money(stockValue) }} <br/>
+                {{ translate('stats.stockCostColon') }} {{ money(stockCost) }}
               </ion-card-subtitle>
             </ion-card-header>
             <ion-icon :icon="chevronForwardOutline" class="stat-arrow"></ion-icon>
@@ -63,10 +63,10 @@
         <ion-col size="12" class="stat-card-col">
           <ion-card class="stat-card clickable" @click="navigateToActiveArticles">
             <ion-card-header>
-              <ion-card-title class="stat-title">Articles Actifs</ion-card-title>
+              <ion-card-title class="stat-title">{{ translate('stats.activeArticlesTitle') }}</ion-card-title>
               <div class="stat-divider"></div>
               <ion-card-subtitle class="stat-subtitle green-text">
-                {{ activeArticlesCount }} Article(s) Actif(s)
+                {{ number(activeArticlesCount, { maximumFractionDigits: 0 }) }} {{ translate('stats.activeArticlesSuffix') }}
               </ion-card-subtitle>
             </ion-card-header>
             <ion-icon :icon="chevronForwardOutline" class="stat-arrow"></ion-icon>
@@ -77,10 +77,10 @@
         <ion-col size="12" class="stat-card-col">
           <ion-card class="stat-card clickable" @click="navigateToCriticalArticles">
             <ion-card-header>
-              <ion-card-title class="stat-title">Articles Critiques</ion-card-title>
+              <ion-card-title class="stat-title">{{ translate('stats.criticalArticlesTitle') }}</ion-card-title>
               <div class="stat-divider"></div>
               <ion-card-subtitle class="stat-subtitle orange-text">
-                {{ criticalArticlesCount }} Article(s) Critique(s)
+                {{ number(criticalArticlesCount, { maximumFractionDigits: 0 }) }} {{ translate('stats.criticalArticlesSuffix') }}
               </ion-card-subtitle>
             </ion-card-header>
             <ion-icon :icon="chevronForwardOutline" class="stat-arrow"></ion-icon>
@@ -91,10 +91,10 @@
         <ion-col size="12" class="stat-card-col">
           <ion-card class="stat-card clickable" @click="navigateToSales">
             <ion-card-header>
-              <ion-card-title class="stat-title">Mes Ventes</ion-card-title>
+              <ion-card-title class="stat-title">{{ translate('stats.mySalesTitle') }}</ion-card-title>
               <div class="stat-divider"></div>
               <ion-card-subtitle class="stat-subtitle orange-text">
-                Vente du Jour: {{ money(dailySales) }} BIF
+                {{ translate('stats.dailySalesColon') }} {{ money(dailySales) }}
               </ion-card-subtitle>
             </ion-card-header>
             <ion-icon :icon="chevronForwardOutline" class="stat-arrow"></ion-icon>
@@ -105,10 +105,10 @@
         <ion-col size="12" class="stat-card-col">
           <ion-card class="stat-card clickable" @click="navigateToExpenses">
             <ion-card-header>
-              <ion-card-title class="stat-title">Mes Dépenses</ion-card-title>
+              <ion-card-title class="stat-title">{{ translate('stats.myExpensesTitle') }}</ion-card-title>
               <div class="stat-divider"></div>
               <ion-card-subtitle class="stat-subtitle orange-text">
-                Dépense du Jour: {{ money(dailyExpenses) }} BIF
+                {{ translate('stats.dailyExpensesColon') }} {{ money(dailyExpenses) }}
               </ion-card-subtitle>
             </ion-card-header>
             <ion-icon :icon="chevronForwardOutline" class="stat-arrow"></ion-icon>
@@ -119,11 +119,11 @@
         <ion-col size="12" class="stat-card-col">
           <ion-card class="stat-card clickable" @click="navigateToProfits">
             <ion-card-header>
-              <ion-card-title class="stat-title">Mes Bénéfices</ion-card-title>
+              <ion-card-title class="stat-title">{{ translate('stats.myProfitsTitle') }}</ion-card-title>
               <div class="stat-divider"></div>
               <ion-card-subtitle class="stat-subtitle blue-text">
-                Bénéfice du Jour: {{ money(dailyProfit) }} BIF <br/>
-                <span class="weekly-profit">Rentabilité Net (Semaine): {{ money(weeklyProfit) }} BIF</span>
+                {{ translate('stats.dailyProfitColon') }} {{ money(dailyProfit) }} <br/>
+                <span class="weekly-profit">{{ translate('stats.weeklyNetProfitColon') }} {{ money(weeklyProfit) }}</span>
               </ion-card-subtitle>
             </ion-card-header>
             <ion-icon :icon="chevronForwardOutline" class="stat-arrow"></ion-icon>
@@ -156,6 +156,7 @@ import {
 
 import { chevronForwardOutline, arrowBackOutline } from 'ionicons/icons';
 import { shopsService, suppliesService, productsService, expensesService } from '../../services/api';
+import { translate } from '../../i18n';
 
 /**
  * Composant ShopStats
@@ -240,6 +241,7 @@ export default {
     },
   },
   methods: {
+    translate,
     fetchShopInfoLocally() {
       this.$store.state.shop = this.getShopFromLocalStorage();
       this.shop = this.$store.state.shop;
@@ -336,7 +338,7 @@ export default {
     },
     money(val) {
       if (!val) return "0";
-      return parseFloat(val).toLocaleString('fr-FR');
+      return this.number(val);
     }
   },
 };

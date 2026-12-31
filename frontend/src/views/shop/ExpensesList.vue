@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Historiques des Dépenses</span>
+            <span>{{ translate('expenses.historyTitle') }}</span>
           </div>
         </ion-title>
 
@@ -37,28 +37,28 @@
             <div :class="['radio-circle', { checked: selectionMode === 'year' }]">
               <div class="inner-dot" v-if="selectionMode === 'year'"></div>
             </div>
-            <span class="mode-label">Sélectionner une année</span>
+            <span class="mode-label">{{ translate('expenses.selectYear') }}</span>
           </ion-button>
           
           <ion-button id="expenses-select-date-mode" name="expenses-select-date-mode" fill="clear" class="mode-option-btn" @click="handleDateClick">
             <div :class="['radio-circle', { checked: selectionMode === 'date' }]">
               <div class="inner-dot" v-if="selectionMode === 'date'"></div>
             </div>
-            <span class="mode-label">Par période</span>
+            <span class="mode-label">{{ translate('expenses.byPeriod') }}</span>
           </ion-button>
         </div>
 
         <!-- Date range selectors -->
         <div v-if="selectionMode === 'date'" class="range-selector-container">
           <div class="date-picker-item">
-            <span class="picker-label">Du :</span>
+            <span class="picker-label">{{ translate('expenses.fromLabel') }}</span>
             <ion-datetime-button datetime="expenses-start-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="expenses-start-date" name="expenses-start-date" presentation="date" v-model="startDate" locale="fr-FR"></ion-datetime>
             </ion-modal>
           </div>
           <div class="date-picker-item">
-            <span class="picker-label">Au :</span>
+            <span class="picker-label">{{ translate('expenses.toLabel') }}</span>
             <ion-datetime-button datetime="expenses-end-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="expenses-end-date" name="expenses-end-date" presentation="date" v-model="endDate" locale="fr-FR"></ion-datetime>
@@ -82,14 +82,14 @@
 
       <!-- 3. Monthly/Daily Total Summary -->
       <div class="revenue-summary">
-        {{ selectionMode === 'date' ? 'Dépense du jour :' : 'Dépense du mois :' }} 
-        <span class="amount red-text">{{ money(monthlyTotal) }} BIF</span>
+        {{ selectionMode === 'date' ? translate('expenses.dailyExpense') : translate('expenses.monthlyExpense') }} 
+        <span class="amount red-text">{{ money(monthlyTotal) }}</span>
       </div>
 
       <!-- 4. Table Header -->
       <div class="table-header">
-        <div class="col article-col italic">Type / Description</div>
-        <div class="col total-col italic">Montant</div>
+        <div class="col article-col italic">{{ translate('expenses.typeDescCol') }}</div>
+        <div class="col total-col italic">{{ translate('expenses.amountCol') }}</div>
       </div>
 
       <!-- 5. Expenses List -->
@@ -122,7 +122,7 @@
         </template>
 
         <div v-if="expenses.length === 0 && !loading" class="empty-state">
-          Aucune dépense pour cette période.
+          {{ translate('expenses.emptyPeriod') }}
         </div>
       </div>
 
@@ -139,7 +139,7 @@
     <!-- Year Selection Popover -->
     <div v-if="showYearList" class="year-popover-overlay" @click="showYearList = false">
       <div class="year-list-card" @click.stop>
-        <div class="year-card-header">Sélectionner une année</div>
+        <div class="year-card-header">{{ translate('expenses.selectYear') }}</div>
         <div v-for="year in years" :key="year" 
              :class="['year-item', { 'year-item-active': year === currentYear }]" 
              @click="selectYear(year)">
@@ -188,10 +188,11 @@ import {
   closeOutline,
   downloadOutline
 } from 'ionicons/icons';
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 import { expensesService } from '../../services/api/expenses';
 import ExpenseForm from '../../components/shop/ExpenseForm.vue';
+import { translate } from '../../i18n';
 
 /**
  * Composant ExpensesList
@@ -276,11 +277,8 @@ export default {
       return this.$store.state.shop?.id || this.shop?.id;
     },
     currentMonthName() {
-      const months = [
-        'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
-        'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'
-      ];
-      return months[this.currentDate.getMonth()];
+      const months = this.translate('months');
+      return Array.isArray(months) ? months[this.currentDate.getMonth()] : '';
     },
     currentYear() {
       return this.currentDate.getFullYear();
@@ -313,6 +311,7 @@ export default {
     this.fetchExpenses();
   },
   methods: {
+    translate,
     removeFocus() {
       if (document.activeElement) {
         document.activeElement.blur();
@@ -427,8 +426,9 @@ export default {
       }
     },
     async exportToExcel() {
+       const XLSX = await getXlsx();
        if (this.expenses.length === 0) {
-         this.showToastMsg('Aucune donnée à exporter', 'warning');
+         this.showToastMsg(this.translate('expenses.noDataToExport'), 'warning');
          return;
        }
 
@@ -436,7 +436,7 @@ export default {
          'Date': e.expense_date,
          'Type': e.expense_type_display,
          'Description': e.description,
-         'Montant (BIF)': parseFloat(e.amount),
+         'Montant (FBU)': parseFloat(e.amount),
          'Référence': e.receipt_number || '-'
        }));
 
@@ -446,7 +446,7 @@ export default {
        
        const fileName = `Depenses_${this.startDate}_au_${this.endDate}.xlsx`;
        await saveWorkbook(wb, fileName);
-       this.showToastMsg('Export Excel réussi !', 'success');
+       this.showToastMsg(this.translate('expenses.exportSuccess'), 'success');
     },
     prevMonth() {
       const d = new Date(this.currentDate);
@@ -462,7 +462,7 @@ export default {
     },
     money(val) {
       if (!val) return "0";
-      return parseFloat(val).toLocaleString('fr-FR');
+      return this.number(val);
     },
     async openCreateModal() {
       const modal = await modalController.create({
@@ -473,7 +473,7 @@ export default {
       const { data, role } = await modal.onDidDismiss();
       if (role === 'confirm') {
         this.fetchExpenses();
-        this.showToastMsg('Dépense ajoutée.', 'success');
+        this.showToastMsg(this.translate('expenses.addedSuccess'), 'success');
       }
     },
     async openEditModal(expense) {
@@ -485,25 +485,25 @@ export default {
       const { data, role } = await modal.onDidDismiss();
       if (role === 'confirm') {
         this.fetchExpenses();
-        this.showToastMsg('Dépense mise à jour.', 'success');
+        this.showToastMsg(this.translate('expenses.updatedSuccess'), 'success');
       }
     },
     async openExpenseOptions(expense) {
       const actionSheet = await actionSheetController.create({
-        header: 'Options de la dépense',
+        header: this.translate('expenses.optionsHeader'),
         buttons: [
           {
-            text: 'Modifier',
+            text: this.translate('expenses.editBtn'),
             icon: this.createOutline,
             role: 'edit'
           },
           {
-            text: 'Supprimer',
+            text: this.translate('expenses.deleteBtn'),
             icon: this.trashOutline,
             role: 'destructive'
           },
           {
-            text: 'Annuler',
+            text: this.translate('expenses.cancelBtn'),
             icon: this.closeOutline,
             role: 'cancel'
           }
@@ -520,12 +520,12 @@ export default {
     },
     async confirmDelete(expense) {
       const alert = await alertController.create({
-        header: 'Supprimer',
-        message: 'Voulez-vous vraiment supprimer cette dépense ?',
+        header: this.translate('expenses.deleteConfirmHeader'),
+        message: this.translate('expenses.deleteConfirmMsg'),
         buttons: [
-          { text: 'Annuler', role: 'cancel' },
+          { text: this.translate('expenses.cancelBtn'), role: 'cancel' },
           {
-            text: 'Supprimer',
+            text: this.translate('expenses.deleteBtn'),
             role: 'destructive'
           }
         ]
@@ -541,7 +541,7 @@ export default {
       try {
         await expensesService.deleteExpense(id);
         this.fetchExpenses();
-        this.showToastMsg('Dépense supprimée.', 'success');
+        this.showToastMsg(this.translate('expenses.deletedSuccess'), 'success');
       } catch (err) {
         console.error("[ExpensesList] Erreur delete:", err);
       }

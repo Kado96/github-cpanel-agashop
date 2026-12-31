@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Historiques des Ventes</span>
+            <span>{{ translate('sales.historyTitle') }}</span>
           </div>
         </ion-title>
 
@@ -37,28 +37,28 @@
             <div :class="['radio-circle', { checked: selectionMode === 'year' }]">
               <div class="inner-dot" v-if="selectionMode === 'year'"></div>
             </div>
-            <span class="mode-label">Sélectionner une année</span>
+            <span class="mode-label">{{ translate('sales.selectYear') }}</span>
           </ion-button>
           
           <ion-button id="sales-select-date-mode" name="sales-select-date-mode" fill="clear" class="mode-option-btn" @click="handleDateClick">
             <div :class="['radio-circle', { checked: selectionMode === 'date' }]">
               <div class="inner-dot" v-if="selectionMode === 'date'"></div>
             </div>
-            <span class="mode-label">Par période</span>
+            <span class="mode-label">{{ translate('sales.byPeriod') }}</span>
           </ion-button>
         </div>
 
         <!-- Date range selectors -->
         <div v-if="selectionMode === 'date'" class="range-selector-container">
           <div class="date-picker-item">
-            <span class="picker-label">Du :</span>
+            <span class="picker-label">{{ translate('sales.fromLabel') }}</span>
             <ion-datetime-button datetime="sales-start-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="sales-start-date" name="sales-start-date" presentation="date" v-model="startDate" locale="fr-FR"></ion-datetime>
             </ion-modal>
           </div>
           <div class="date-picker-item">
-            <span class="picker-label">Au :</span>
+            <span class="picker-label">{{ translate('sales.toLabel') }}</span>
             <ion-datetime-button datetime="sales-end-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="sales-end-date" name="sales-end-date" presentation="date" v-model="endDate" locale="fr-FR"></ion-datetime>
@@ -84,15 +84,15 @@
 
       <!-- 3. Monthly/Daily Revenue Summary -->
       <div class="revenue-summary">
-        {{ selectionMode === 'date' ? 'Recette du jour :' : 'Recette du mois :' }} 
-        <span class="amount">{{ money(monthlyTotal) }} BIF</span>
+        {{ selectionMode === 'date' ? translate('sales.dailyRevenue') : translate('sales.monthlyRevenue') }} 
+        <span class="amount">{{ money(monthlyTotal) }}</span>
       </div>
 
       <!-- 4. Table Header -->
       <div class="table-header">
-        <div class="col article-col italic">Article</div>
-        <div class="col qty-col italic">Qt</div>
-        <div class="col total-col italic">S.Total</div>
+        <div class="col article-col italic">{{ translate('sales.articleCol') }}</div>
+        <div class="col qty-col italic">{{ translate('sales.qtyCol') }}</div>
+        <div class="col total-col italic">{{ translate('sales.subtotalCol') }}</div>
       </div>
 
       <!-- 5. Sales List -->
@@ -109,7 +109,7 @@
         </div>
 
         <div v-if="filteredSales.length === 0" class="empty-state">
-          Aucune vente pour cette période.
+          {{ translate('sales.emptyPeriod') }}
         </div>
       </div>
 
@@ -119,7 +119,7 @@
     <!-- Year Selection Popover (OUTSIDE ion-content) -->
     <div v-if="showYearList" class="year-popover-overlay" @click="showYearList = false">
       <div class="year-list-card" @click.stop>
-        <div class="year-card-header">Sélectionner une année</div>
+        <div class="year-card-header">{{ translate('sales.selectYear') }}</div>
         <div v-for="year in years" :key="year" 
              :class="['year-item', { 'year-item-active': year === currentYear }]" 
              @click="selectYear(year)">
@@ -162,11 +162,12 @@ import {
   refreshCircleOutline,
   downloadOutline 
 } from 'ionicons/icons';
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 import { salesService } from '../../services/api/sales';
 import { categoriesService } from '../../services/api/categories';
 import globalMixins from '../../composables/mixins';
+import { translate } from '../../i18n';
 
 /**
  * Composant SalesList
@@ -250,11 +251,8 @@ export default {
       return this.$store.state.shop?.id || this.shop?.id;
     },
     currentMonthName() {
-      const months = [
-        'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
-        'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'
-      ];
-      return months[this.currentDate.getMonth()];
+      const months = this.translate('months');
+      return Array.isArray(months) ? months[this.currentDate.getMonth()] : '';
     },
     currentYear() {
       return this.currentDate.getFullYear();
@@ -292,6 +290,7 @@ export default {
     this.fetchSales();
   },
   methods: {
+    translate,
     removeFocus() {
       if (document.activeElement) {
         document.activeElement.blur();
@@ -403,8 +402,9 @@ export default {
       }
     },
     async exportToExcel() {
+       const XLSX = await getXlsx();
        if (this.sales.length === 0) {
-         this.showToastMsg('Aucune donnée à exporter', 'warning');
+         this.showToastMsg(this.translate('sales.noDataToExport'), 'warning');
          return;
        }
 
@@ -413,7 +413,7 @@ export default {
          'Produit': s?.product?.name || '---',
          'Prix Unitaire': parseFloat(s.price),
          'Quantité': parseInt(s.quantity),
-         'Sous-Total (BIF)': parseFloat(s.amount)
+         'Sous-Total (FBU)': parseFloat(s.amount)
        }));
 
        const ws = XLSX.utils.json_to_sheet(data);
@@ -422,7 +422,7 @@ export default {
        
        const fileName = `Ventes_${this.startDate}_au_${this.endDate}.xlsx`;
        await saveWorkbook(wb, fileName);
-       this.showToastMsg('Export Excel réussi !', 'success');
+       this.showToastMsg(this.translate('sales.exportSuccess'), 'success');
     },
 
     prevMonth() {
@@ -439,7 +439,7 @@ export default {
     },
     money(val) {
       if (!val) return "0";
-      return parseFloat(val).toLocaleString('fr-FR');
+      return this.number(val);
     },
     async fetchCategories() {
       try {

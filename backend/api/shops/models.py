@@ -1,13 +1,27 @@
 from django.db import models
 from django.utils import timezone
 from api.accounts.models import Account, User
-try:
-    from jarvis_storage.models.django_model import AbstractFileMetadata
-except ImportError:
-    # Dummy classe en attendant que le dossier soit bien lié
-    class AbstractFileMetadata(models.Model):
-        class Meta:
-            abstract = True
+from django.utils.translation import gettext_lazy as _
+
+
+class AbstractFileMetadata(models.Model):
+    """Champs de métadonnées locaux, sans import à effets de bord.
+
+    Le paquet jarvis_storage charge des fournisseurs externes dans son
+    ``__init__``. Un import manquant faisait auparavant remplacer cette base
+    par une classe vide, ce qui créait une fausse dérive de migration.
+    """
+    provider_file_id = models.CharField(_('Provider File ID'), max_length=255, db_index=True)
+    file_name = models.CharField(_('File Name'), max_length=255)
+    mime_type = models.CharField(_('MIME Type'), max_length=100, blank=True, null=True)
+    size_bytes = models.PositiveBigIntegerField(_('Size in Bytes'), blank=True, null=True)
+    url = models.URLField(_('File URL'), max_length=1024, blank=True, null=True)
+    thumbnail_url = models.URLField(_('Thumbnail URL'), max_length=1024, blank=True, null=True)
+    created_at = models.DateTimeField(_('Created At'), auto_now_add=True)
+    updated_at = models.DateTimeField(_('Updated At'), auto_now=True)
+
+    class Meta:
+        abstract = True
 
 
 class Shop(models.Model):
@@ -92,6 +106,11 @@ class ProductMedia(models.Model):
     id = models.BigAutoField(primary_key=True)
     file = models.FileField(upload_to="products/media/", help_text="Le fichier image physique")
     name = models.CharField(max_length=100, blank=True, help_text="Nom descriptif de l'image")
+    sha256 = models.CharField(max_length=64, unique=True, null=True, blank=True, db_index=True)
+    mime_type = models.CharField(max_length=100, blank=True, default="")
+    size_bytes = models.PositiveBigIntegerField(default=0)
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -312,8 +331,8 @@ class FileMetadata(AbstractFileMetadata):
     class Meta:
         db_table = 'file_metadata'
         indexes = [
-            models.Index(fields=['shop_id']),
-            models.Index(fields=['external_file_id']),
+            models.Index(fields=['shop_id'], name='file_metada_shop_id_570eeb_idx'),
+            models.Index(fields=['external_file_id'], name='file_metada_externa_21e4cb_idx'),
         ]
 
 

@@ -14,7 +14,7 @@
         </ion-buttons>
         <ion-title color="light">
           <div class="header-title-container">
-            <span>Alertes Stock</span>
+            <span>{{ translate('stock.criticalArticlesTitle') }}</span>
           </div>
         </ion-title>
 
@@ -36,7 +36,7 @@
           id="critical-articles-search"
           name="critical-articles-search"
           v-model="keyword" 
-          placeholder="Rechercher un article..." 
+          :placeholder="translate('stock.searchArticlePlaceholder')" 
           color="light"
           class="custom-searchbar"
         ></ion-searchbar>
@@ -47,12 +47,12 @@
           id="critical-articles-category"
           name="critical-articles-category"
           v-model="filterCategoryId"
-          placeholder="Filtre par catégorie"
+          :placeholder="translate('stock.filterByCategory')"
           interface="popover"
           class="custom-select"
           @ionDismiss="removeFocus"
         >
-          <ion-select-option :value="null">Toutes les catégories</ion-select-option>
+          <ion-select-option :value="null">{{ translate('stock.allCategories') }}</ion-select-option>
           <ion-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
             {{ cat.name }}
           </ion-select-option>
@@ -66,14 +66,14 @@
         <!-- Date range selectors for harmonization -->
         <div class="range-selector-container">
           <div class="date-picker-item">
-            <span class="picker-label">Du :</span>
+            <span class="picker-label">{{ translate('stock.fromLabel') }}</span>
             <ion-datetime-button datetime="critical-start-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="critical-start-date" name="critical-start-date" presentation="date" v-model="startDate" locale="fr-FR"></ion-datetime>
             </ion-modal>
           </div>
           <div class="date-picker-item">
-            <span class="picker-label">Au :</span>
+            <span class="picker-label">{{ translate('stock.toLabel') }}</span>
             <ion-datetime-button datetime="critical-end-date"></ion-datetime-button>
             <ion-modal :keep-contents-mounted="true" @didDismiss="removeFocus">
               <ion-datetime id="critical-end-date" name="critical-end-date" presentation="date" v-model="endDate" locale="fr-FR"></ion-datetime>
@@ -83,15 +83,15 @@
       </div>
 
       <div class="revenue-summary alert-summary">
-        Articles en difficulté : <span class="amount red-text">{{ filteredProducts.length }}</span> 
+        {{ translate('stock.articlesInDifficulty') }} <span class="amount red-text">{{ filteredProducts.length }}</span> 
         <br/>
-        <span class="sub-alert">Stock inférieur ou égal à 5 unités</span>
+        <span class="sub-alert">{{ translate('stock.stockUnder5') }}</span>
       </div>
 
       <!-- 2. Table Header -->
       <div class="table-header">
-        <div class="col article-col italic">Article / Alerte</div>
-        <div class="col total-col italic text-right">Stock</div>
+        <div class="col article-col italic">{{ translate('stock.articleAlertCol') }}</div>
+        <div class="col total-col italic text-right">{{ translate('stock.stockCol') }}</div>
       </div>
 
       <!-- 3. Critical List -->
@@ -105,7 +105,7 @@
               <div class="art-name">{{ p.product?.name }}</div>
               <div class="art-cat">{{ getCategoryLabel(p) }}</div>
               <div class="art-status" :class="p.quantity <= 0 ? 'red-text' : 'orange-text'">
-                {{ p.quantity <= 0 ? 'RUPTURE DE STOCK' : 'STOCK CRITIQUE' }}
+                {{ p.quantity <= 0 ? translate('stock.badgeOutOfStock') : translate('stock.badgeCriticalStock') }}
               </div>
             </div>
           </div>
@@ -119,7 +119,7 @@
         </div>
 
         <div v-if="filteredProducts.length === 0 && !loading" class="empty-state">
-           🎉 Aucun article en stock critique !
+           {{ translate('stock.noCriticalArticles') }}
         </div>
       </div>
 
@@ -158,9 +158,10 @@ import {
   addCircle,
   downloadOutline 
 } from 'ionicons/icons';
-import * as XLSX from 'xlsx';
+import { getXlsx } from '../../utils/xlsxLazy';
 import { saveWorkbook } from '../../utils/exportExcel';
 import { productsService } from '../../services/api/products';
+import { translate } from '../../i18n';
 import { categoriesService } from '../../services/api/categories';
 import globalMixins from '../../composables/mixins';
 import SupplyProduct from '../../components/shop/SupplyProduct.vue';
@@ -288,6 +289,7 @@ export default {
     this.fetchCategories();
   },
   methods: {
+    translate,
     onStartDateChange(ev) {
       const val = ev.detail.value;
       if (val) {
@@ -341,6 +343,7 @@ export default {
       }
     },
     async exportToExcel() {
+       const XLSX = await getXlsx();
        if (this.filteredProducts.length === 0) {
          this.showToastMsg('Aucune alerte à exporter', 'warning');
          return;
@@ -350,7 +353,7 @@ export default {
          'Article': p.product?.name,
          'Statut': p.quantity <= 0 ? 'RUPTURE' : 'CRITIQUE',
          'Stock Actuel': p.quantity,
-         'Prix de Vente (BIF)': parseFloat(p.sale_price)
+         'Prix de Vente (FBU)': parseFloat(p.sale_price)
        }));
 
        const ws = XLSX.utils.json_to_sheet(data);

@@ -7,13 +7,12 @@
   <AuthLayout>
     <div class="wrapper">
       <div class="header-title">
-        <p>Mot de passe envoyé</p>
+        <p>{{ t('forgotPasswordSuccess.title') }}</p>
       </div>
       <div class="login">
         <div class="info-message">
           <p>
-            Un email de récupération de mot de passe a été envoyé à votre adresse.
-            Veuillez vérifier votre boîte de réception ainsi que le dossier spam.
+            {{ t('forgotPasswordSuccess.message') }}
           </p>
         </div>
         <ion-button
@@ -21,7 +20,7 @@
           color="primary"
           router-link="/login"
         >
-          Retour à la connexion
+          {{ t('forgotPasswordSuccess.backToLogin') }}
         </ion-button>
       </div>
     </div>
@@ -31,6 +30,7 @@
 <script>
 import AuthLayout from "./AuthLayout.vue";
 import { IonButton } from "@ionic/vue";
+import { translate } from "../../i18n";
 
 /**
  * Composant ForgotPasswordSuccessPage
@@ -40,6 +40,11 @@ export default {
   components: {
     AuthLayout,
     IonButton,
+  },
+  methods: {
+    t(key) {
+      return translate(key);
+    },
   },
 };
 </script>

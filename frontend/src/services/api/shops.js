@@ -41,6 +41,30 @@ export const shopsService = {
     return axiosService.get(`/shops/shops/${shopId}/stats/`, { params })
   },
 
+  getShopForecast(shopId) {
+    return axiosService.get(`/shops/shops/${shopId}/forecast/`)
+  },
+
+  getControlSummary() {
+    return axiosService.get('/shops/shops/control-summary/')
+  },
+
+  getControlDetails(shopId) {
+    return axiosService.get(`/shops/shops/${shopId}/control-details/`)
+  },
+
+  getControlHistory(shopId, limit = 50) {
+    return axiosService.get(`/shops/shops/${shopId}/control-history/`, { params: { limit } })
+  },
+
+  getDailyReport(shopId, date = null) {
+    return axiosService.get(`/shops/shops/${shopId}/daily-report/`, { params: date ? { date } : {} })
+  },
+
+  getPeriodReport(shopId, start, end) {
+    return axiosService.get(`/shops/shops/${shopId}/period-report/`, { params: { start, end } })
+  },
+
   /**
    * Définir la position GPS d'une boutique
    * @param {number} shopId - ID de la boutique

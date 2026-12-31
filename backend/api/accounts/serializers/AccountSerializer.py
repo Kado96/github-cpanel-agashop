@@ -3,7 +3,7 @@ from .UserSerializer import UserSerializer
 class BasicAccountSerializer(serializers.ModelSerializer):
 	class Meta:
 		model = Account
-		fields = "id", "phone_number",
+		fields = "id", "phone_number", "preferred_language",
 
 	def to_representation(self, obj:Account):
 		data = super().to_representation(obj)
