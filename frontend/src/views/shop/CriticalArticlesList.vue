@@ -241,7 +241,13 @@ export default {
       return this.$store.state.shop?.id || this.shop?.id;
     },
     filteredProducts() {
-      let list = this.products.filter(p => p.quantity <= 5);
+      const status = this.$route.query?.status;
+      let list = this.products.filter(p => {
+        if (status === 'rupture') return p.quantity <= 0;
+        if (status === 'critical') return p.quantity > 0 && p.quantity <= 5;
+        if (status === 'ok') return p.quantity > 5;
+        return p.quantity <= 5;
+      });
       if (this.keyword) {
         const k = this.keyword.toLowerCase();
         list = list.filter(p => p.product?.name?.toLowerCase().includes(k));
